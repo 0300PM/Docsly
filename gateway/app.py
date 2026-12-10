@@ -4,10 +4,10 @@ import json
 import logging
 import os
 import signal
+import sys
 import time
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Iterable
 from urllib.parse import urlsplit
 
 UPSTREAM = urlsplit(os.environ.get("UPSTREAM_URL", "http://api:8000"))
@@ -29,6 +29,7 @@ HOP_BY_HOP = {
     "host",
 }
 RETRYABLE = {502, 503, 504}
+CLIENT_GONE = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("gateway")
@@ -48,14 +49,15 @@ def rate_limited(key: str) -> bool:
     return False
 
 
-def upstream_healthy() -> tuple[bool, int, bytes]:
+def upstream_healthy() -> tuple[bool, int]:
     connection = HTTPConnection(UPSTREAM.hostname, UPSTREAM.port or 80, timeout=4)
     try:
         connection.request("GET", UPSTREAM_HEALTH, headers={"accept": "application/json"})
         response = connection.getresponse()
-        return response.status < 500, response.status, response.read()
+        response.read()
+        return response.status < 500, response.status
     except (OSError, HTTPException):
-        return False, 503, b'{"status":"unreachable"}'
+        return False, 503
     finally:
         connection.close()
 
@@ -96,16 +98,26 @@ class GatewayHandler(BaseHTTPRequestHandler):
         self.send_header("access-control-max-age", "600")
         self.send_header("vary", "origin")
 
+    def _write(self, payload: bytes) -> bool:
+        try:
+            self.wfile.write(payload)
+            return True
+        except CLIENT_GONE:
+            log.info("client closed connection early: %s", self.path)
+            self.close_connection = True
+            return False
+
     def _handle(self, method: str) -> None:
         if self.path == HEALTH_PATH:
-            healthy, status, body = upstream_healthy()
+            healthy, status = upstream_healthy()
             payload = json.dumps({"gateway": "ok", "upstream": healthy, "upstreamStatus": status}).encode()
             self.send_response(200 if healthy else 503)
             self._cors()
             self.send_header("content-type", "application/json")
             self.send_header("content-length", str(len(payload)))
+            self.send_header("cache-control", "no-store")
             self.end_headers()
-            self.wfile.write(payload)
+            self._write(payload)
             return
 
         client = self.headers.get("x-forwarded-for") or self.client_address[0]
@@ -138,9 +150,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         self.send_header("content-length", str(len(payload)))
         self.end_headers()
         if method != "HEAD":
-            self.wfile.write(payload)
+            self._write(payload)
 
-    def _forward(self, method: str, headers: dict, body: bytes) -> tuple[int, Iterable, bytes]:
+    def _forward(self, method: str, headers: dict, body: bytes) -> tuple[int, list, bytes]:
         attempts = 2
         for attempt in range(attempts):
             connection = HTTPConnection(UPSTREAM.hostname, UPSTREAM.port or 80, timeout=TIMEOUT)
@@ -163,12 +175,19 @@ class GatewayHandler(BaseHTTPRequestHandler):
         self.send_header("content-type", "application/json; charset=utf-8")
         self.send_header("content-length", str(len(raw)))
         self.end_headers()
-        self.wfile.write(raw)
+        self._write(raw)
 
 
 class GatewayServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def handle_error(self, request, client_address) -> None:
+        exc = sys.exc_info()[1]
+        if isinstance(exc, CLIENT_GONE):
+            log.info("client %s disconnected", client_address[0])
+            return
+        log.exception("unhandled error for %s", client_address[0])
 
 
 def main() -> None:
