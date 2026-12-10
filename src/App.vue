@@ -1,13 +1,30 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterView } from 'vue-router'
+import AppShell from '@/components/layout/AppShell.vue'
+import AppHeader from '@/components/layout/AppHeader.vue'
+import AppSidebar from '@/components/layout/AppSidebar.vue'
+import CommandPalette from '@/components/ui/CommandPalette.vue'
+import ToastStack from '@/components/ui/ToastStack.vue'
 </script>
 
 <template>
-  <header class="border-b border-white/10 bg-slate-950/80 backdrop-blur">
-    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-      <RouterLink class="font-bold text-brand-500" to="/">Vue Starter</RouterLink>
-      <RouterLink class="text-sm text-slate-300 hover:text-white" to="/about">O projekcie</RouterLink>
-    </nav>
-  </header>
-  <main><RouterView /></main>
+  <AppShell>
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-80 focus:rounded-sm focus:bg-[var(--color-accent)] focus:px-3 focus:py-1.5 focus:text-[12px] focus:text-[#0a0a0a]"
+    >
+      Przejdź do treści
+    </a>
+    <AppSidebar />
+    <div class="flex min-w-0 flex-1 flex-col">
+      <AppHeader />
+      <main id="main" class="min-h-0 flex-1">
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" />
+        </RouterView>
+      </main>
+    </div>
+    <CommandPalette />
+    <ToastStack />
+  </AppShell>
 </template>

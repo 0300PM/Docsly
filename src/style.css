@@ -1,8 +1,193 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --color-brand-500: #14b8a6;
-  --color-brand-600: #0d9488;
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+
+  --color-bg: #0a0a0a;
+  --color-surface: #101010;
+  --color-raised: #161616;
+  --color-line: #1f1f1f;
+  --color-line-strong: #2a2a2a;
+  --color-ink: #e5e5e5;
+  --color-dim: #a3a3a3;
+  --color-muted: #525252;
+  --color-accent: #a8ff00;
+  --color-accent-soft: #a8ff0014;
+  --color-danger: #ff5f56;
+  --color-warn: #ffbd2e;
+  --color-info: #56a8ff;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --ease-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-@layer base { body { @apply min-h-screen bg-slate-950 text-slate-100 antialiased; } button, a { @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500; } }
+@layer base {
+  :root {
+    color-scheme: dark;
+    --app-bg: var(--color-bg);
+    --app-surface: var(--color-surface);
+    --app-raised: var(--color-raised);
+    --app-line: var(--color-line);
+    --app-line-strong: var(--color-line-strong);
+    --app-ink: var(--color-ink);
+    --app-dim: var(--color-dim);
+    --app-muted: var(--color-muted);
+  }
+
+  :root.light {
+    color-scheme: light;
+    --app-bg: #fafafa;
+    --app-surface: #ffffff;
+    --app-raised: #f4f4f4;
+    --app-line: #e5e5e5;
+    --app-line-strong: #d4d4d4;
+    --app-ink: #0a0a0a;
+    --app-dim: #525252;
+    --app-muted: #a3a3a3;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--app-line);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    font-family: var(--font-sans);
+    background: var(--app-bg);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--app-bg);
+    color: var(--app-ink);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'ss01', 'cv01';
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: #0a0a0a;
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--app-muted);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--app-line-strong);
+    border-radius: 999px;
+    border: 3px solid var(--app-bg);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--app-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@utility focus-ring {
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+
+  &:focus-visible {
+    outline-color: var(--color-accent);
+  }
+}
+
+@utility surface {
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+}
+
+@utility hairline {
+  border-color: var(--app-line);
+}
+
+@layer components {
+  .field {
+    width: 100%;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--app-line);
+    background: var(--app-bg);
+    padding: 0.5rem 0.7rem;
+    font-size: 13px;
+    transition: border-color 0.15s var(--ease-out-soft);
+  }
+
+  .field:hover {
+    border-color: var(--app-line-strong);
+  }
+
+  .field:focus {
+    border-color: var(--color-accent);
+    outline: none;
+  }
+
+  .label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--app-muted);
+    margin-bottom: 0.35rem;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
