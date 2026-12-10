@@ -10,3 +10,10 @@ coverage
 src-tauri/target
 src-tauri/gen
 .legacy
+__pycache__/
+*.pyc
+backend/staticfiles/
+backend/db.sqlite3
+.env
+.venv/
+.piston-packages

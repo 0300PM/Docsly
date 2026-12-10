@@ -1,0 +1,90 @@
+name: docsly
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-docsly}
+      POSTGRES_USER: ${POSTGRES_USER:-docsly}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docsly}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docsly} -d ${POSTGRES_DB:-docsly}"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks: [docsly]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks: [docsly]
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-key-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+      POSTGRES_DB: ${POSTGRES_DB:-docsly}
+      POSTGRES_USER: ${POSTGRES_USER:-docsly}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docsly}
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:1420,http://tauri.localhost,https://tauri.localhost}
+      ASSISTANT_PROVIDER_URL: ${ASSISTANT_PROVIDER_URL:-}
+      ASSISTANT_API_KEY: ${ASSISTANT_API_KEY:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-docsly-assistant}
+      PISTON_URL: http://piston:2000
+      VAULT_SECRET: ${VAULT_SECRET:-dev-insecure-key-change-me}
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py bootstrap &&
+             daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+    networks: [docsly]
+
+  gateway:
+    build: ./gateway
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      UPSTREAM_URL: http://api:8000
+      UPSTREAM_HEALTH_PATH: /api/health/
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
+    networks: [docsly]
+
+  piston:
+    image: ghcr.io/engineer-man/piston
+    restart: unless-stopped
+    privileged: true
+    tmpfs:
+      - /piston/jobs:exec
+    volumes:
+      - piston-data:/piston/packages
+    networks: [docsly]
+
+volumes:
+  db-data:
+  piston-data:
+
+networks:
+  docsly:
+    driver: bridge
