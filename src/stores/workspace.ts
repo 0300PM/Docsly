@@ -83,7 +83,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   const replace = <K extends CollectionKey>(key: K, items: WorkspaceData[K]) => {
-    ;(data.value[key] as WorkspaceData[K]) = items
+    ;(data.value[key] as unknown) = items
     persist(key)
   }
 
@@ -102,7 +102,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const add = <K extends CollectionKey>(key: K, fields: Field<K>): WorkspaceData[K][number] => {
     const stamp = now()
     const entity = { id: id(), createdAt: stamp, updatedAt: stamp, ...fields } as WorkspaceData[K][number]
-    replace(key, [entity, ...data.value[key]])
+    replace(key, [entity, ...data.value[key]] as unknown as WorkspaceData[K])
     return entity
   }
 
@@ -117,14 +117,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         (item as { id: string }).id === entityId
           ? ({ ...item, ...patch, updatedAt: now() } as WorkspaceData[K][number])
           : item,
-      ),
+      ) as unknown as WorkspaceData[K],
     )
   }
 
   const remove = <K extends CollectionKey>(key: K, entityId: string): void => {
     replace(
       key,
-      data.value[key].filter((item) => (item as { id: string }).id !== entityId),
+      data.value[key].filter((item) => (item as { id: string }).id !== entityId) as unknown as WorkspaceData[K],
     )
   }
 
@@ -241,6 +241,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 const slugify = (value: string): string =>
   value
     .toLocaleLowerCase()
+    .replace(/ł/g, 'l')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')

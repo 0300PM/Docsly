@@ -8,7 +8,7 @@ import ProgressBar from '@/components/ui/ProgressBar.vue'
 import StatCard from '@/components/ui/StatCard.vue'
 import { Activity, ArrowRight, CheckSquare, FileText, Plus, Bot } from '@/components/ui/icon-registry'
 import { formatDateTime, isOverdue, money, pipelineTotals, relativeTime, sortTasks, taskCompletion } from '@/domain/metrics'
-import { PRIORITY_LABEL, TASK_STATUS_LABEL } from '@/domain/labels'
+import { PRIORITY_LABEL } from '@/domain/labels'
 import { useSettingsStore } from '@/stores/settings'
 import { useWorkspaceStore } from '@/stores/workspace'
 

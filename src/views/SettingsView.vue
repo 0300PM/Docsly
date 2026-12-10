@@ -133,7 +133,7 @@ const checkHealth = async () => {
             >
               {{ locale }}
             </button>
-            <select class="field h-7 w-24" :value="currency" aria-label="Waluta" @change="settings.patch({ currency: ($event.target as HTMLSelectElement).value })">
+            <select class="field h-7 w-24" :value="settings.settings.currency" aria-label="Waluta" @change="settings.patch({ currency: ($event.target as HTMLSelectElement).value })">
               <option value="PLN">PLN</option>
               <option value="EUR">EUR</option>
               <option value="USD">USD</option>

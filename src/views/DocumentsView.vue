@@ -31,8 +31,8 @@ const draftFolder = ref('Dokumenty')
 const tabs = computed(() => [
   { id: 'all', label: 'Wszystko', count: workspace.data.documents.length },
   ...(['doc', 'sheet', 'board', 'spec'] as DocumentKind[]).map((item) => ({
-    id: item,
-    label: DOCUMENT_KIND_LABEL[item],
+    id: String(item),
+    label: DOCUMENT_KIND_LABEL[item] ?? item,
     count: workspace.data.documents.filter((document) => document.kind === item).length,
   })),
 ])
@@ -45,7 +45,10 @@ const filtered = computed(() =>
 )
 
 const selected = computed<DocumentFile | null>(
-  () => workspace.data.documents.find((document) => document.id === selectedId.value) ?? filtered.value[0] ?? null,
+  () =>
+    workspace.data.documents.find((document) => document.id === selectedId.value) ??
+    filtered.value[0] ??
+    null,
 )
 
 const createDocument = () => {
@@ -113,7 +116,7 @@ const copyLink = async () => {
               <span class="truncate text-[12.5px] font-medium">{{ document.name }}</span>
             </span>
             <span class="flex items-center gap-1.5">
-              <Badge :label="DOCUMENT_KIND_LABEL[document.kind]" :tone="document.shared ? 'accent' : 'neutral'" />
+              <Badge :label="DOCUMENT_KIND_LABEL[document.kind] ?? document.kind" :tone="document.shared ? 'accent' : 'neutral'" />
               <span class="mono text-[10px] text-[var(--app-muted)]">{{ bytes(document.size) }}</span>
               <span class="mono ml-auto text-[10px] text-[var(--app-muted)]">{{ formatDateTime(document.updatedAt, settings.settings.locale) }}</span>
             </span>

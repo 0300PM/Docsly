@@ -28,7 +28,7 @@ const results = computed(() => {
       id: `note-${note.id}`,
       label: note.title || 'Bez tytułu',
       hint: 'Notatka',
-      icon: NAV_ITEMS[1].icon,
+      icon: NAV_ITEMS[1]?.icon,
       go: () => router.push('/notatki'),
     }))
 
@@ -39,7 +39,7 @@ const results = computed(() => {
       id: `contact-${contact.id}`,
       label: contact.name,
       hint: contact.organization || 'Kontakt',
-      icon: NAV_ITEMS[6].icon,
+      icon: NAV_ITEMS[6]?.icon,
       go: () => router.push('/kontakty'),
     }))
 
@@ -50,7 +50,7 @@ const results = computed(() => {
       id: `task-${task.id}`,
       label: task.title,
       hint: 'Zadanie',
-      icon: NAV_ITEMS[5].icon,
+      icon: NAV_ITEMS[5]?.icon,
       go: () => router.push('/zadania'),
     }))
 
