@@ -145,7 +145,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   const renameWorkspace = (name: string) => {
     workspace.value = { ...workspace.value, name, slug: slugify(name) }
-    if (settings.settings.viewMode === 'local' as never) return
   }
 
   const streamChat = async (threadId: string, prompt: string, signal: AbortSignal): Promise<string> => {

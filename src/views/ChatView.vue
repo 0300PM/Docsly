@@ -36,10 +36,7 @@ const messages = computed<ChatMessage[]>(() =>
 )
 
 const createThread = () => {
-  const thread = workspace.add('threads', {
-    title: 'Nowa rozmowa',
-    model: 'docsly-assistant',
-  } as unknown as Omit<import('@/domain/models').ChatThread, 'id' | 'createdAt' | 'updatedAt'>)
+  const thread = workspace.add('threads', { title: 'Nowa rozmowa', model: 'docsly-assistant' })
   activeThreadId.value = thread.id
 }
 

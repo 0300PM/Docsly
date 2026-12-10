@@ -8,6 +8,7 @@ from django.conf import settings
 from django.http import StreamingHttpResponse
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -117,7 +118,7 @@ class MessageViewSet(
     def perform_create(self, serializer) -> None:
         thread = serializer.validated_data["thread"]
         if thread.workspace.owner_id != self.request.user.id:
-            raise PermissionError("Brak dostępu do rozmowy.")
+            raise PermissionDenied("Brak dostępu do rozmowy.")
         serializer.save()
 
 
