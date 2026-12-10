@@ -9,3 +9,4 @@ coverage
 !.vscode/settings.json
 src-tauri/target
 src-tauri/gen
+.legacy
