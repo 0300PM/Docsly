@@ -1,49 +1,118 @@
-# Vue + Tauri Template
+# Docsly
 
-## Requirements
+Przestrzeń pracy dla programistów i zespołów biurowych. Notatki, dokumenty, asystent, sandbox kodu,
+kontakty, pipeline, zadania, finanse, sejf, skrzynka i historia aktywności w jednym, minimalnym
+interfejsie — lokalnie w przeglądarce lub przez własny backend.
 
-* Node.js 20.19+ or 22.12+, npm 10+
-* Rust stable
-* Tauri system dependencies: https://v2.tauri.app/start/prerequisites/
+- Dokumentacja polska: ten plik
+- English documentation: [docs/README.en.md](docs/README.en.md)
+- Architektura: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md)
 
-## Desktop
+## Stack
+
+| Warstwa    | Technologia                                                    |
+| ---------- | -------------------------------------------------------------- |
+| Frontend   | Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS 4, Vite 7   |
+| Desktop    | Tauri 2 (Windows, macOS, Linux) oraz Android i iOS             |
+| Backend    | Django 5, Django REST Framework, SimpleJWT, Channels, Daphne   |
+| Dane       | PostgreSQL 16, Redis 7 (kanały WebSocket)                      |
+| Sandbox    | Piston (uruchamianie kodu w izolowanym kontenerze)             |
+| Gateway    | własny proxy HTTP/WS do kontenerów + `/health`, rate limit     |
+| Orkiestracja | Docker Compose                                               |
+
+## Szybki start
+
+### Tylko frontend (bez backendu)
 
 ```bash
 npm install
+npm run dev
+```
+
+Aplikacja działa wtedy w trybie lokalnym: dane trzyma `localStorage`, asystent odpowiada
+demonstracyjnie, a sandbox nie uruchamia kodu poza przeglądarką.
+
+### Pełny stack
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Po starcie:
+
+- gateway: `http://localhost:8080` (`/health` zwraca stan API)
+- API: `http://localhost:8080/api/`
+- token: `POST /api/auth/token/` z `{"username": "dev@docsly.local", "password": "docsly-dev"}`
+- WebSocket: `ws://localhost:8080/ws/presence/?token=<JWT>`
+
+W ustawieniach aplikacji wybierz **Źródło danych → API**, wpisz adres gateway i token.
+
+### Desktop
+
+```bash
 npm run desktop:dev
 npm run desktop:build
 ```
 
-## Android
+## Moduły
 
-Install Android Studio, the required SDK/NDK, and configure the required environment variables according to the Tauri documentation. Then:
+| Moduł        | Co robi                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| Pulpit       | zadania na dziś, postęp, pipeline, przypięte notatki, aktywność      |
+| Notatki      | edytor z tagami, folderami i przypinaniem                            |
+| Dokumenty    | dokumenty, arkusze, tablice, specyfikacje + link publiczny           |
+| Asystent     | rozmowy ze strumieniowaną odpowiedzią (SSE)                          |
+| Sandbox      | uruchamianie kodu w 9 językach, historia uruchomień                  |
+| Zadania      | priorytety, terminy, statusy, tagi, filtry                           |
+| Kontakty     | osoby i organizacje, wartości, statusy                               |
+| Pipeline     | 5 etapów, wartość ważona, drag & drop                                |
+| Finanse      | przychody, koszty, przepływy miesięczne, kategorie                   |
+| Sejf         | dane dostępowe, siła hasła, kopiowanie                               |
+| Skrzynka     | wiadomości, ważne, nieprzeczytane                                    |
+| Aktywność    | dziennik zdarzeń z całej przestrzeni                                 |
+| Ustawienia   | motyw, język, waluta, źródło danych, test gateway                    |
+
+## Skróty klawiaturowe
+
+| Skrót            | Działanie                        |
+| ---------------- | -------------------------------- |
+| `Ctrl K` / `⌘ K` | wyszukiwanie globalne            |
+| `g` + `d n o a s z k p f w i y` | przejście do modułu |
+| `n` (na pulpicie) | nowa notatka                    |
+| `Enter`          | wyślij w asystencie              |
+| `Ctrl Enter`     | uruchom kod w sandboxie          |
+
+## Jakość
 
 ```bash
-npm run android:init
-npm run android:dev
-npm run android:build
+npm run typecheck
+npm run lint
+npm test
+npm run build
 ```
 
-## iOS (macOS only)
+## Zmienne środowiskowe
 
-Requires Xcode and CocoaPods:
+| Zmienna                  | Opis                                          |
+| ------------------------ | --------------------------------------------- |
+| `DJANGO_SECRET_KEY`      | klucz Django (wymagany na produkcji)          |
+| `POSTGRES_*`             | dane bazy PostgreSQL                          |
+| `REDIS_URL`              | adres Redis dla kanałów                       |
+| `CORS_ALLOWED_ORIGINS`   | dozwolone originy frontendu                   |
+| `ASSISTANT_PROVIDER_URL` | endpoint modelu (OpenAI-compatible, streaming) |
+| `ASSISTANT_API_KEY`      | klucz dostawcy modelu                         |
+| `VAULT_SECRET`           | klucz szyfrowania sejfu (Fernet)              |
+| `RATE_LIMIT_PER_MINUTE`  | limit żądań gateway                           |
 
-```bash
-npm run ios:init
-npm run ios:dev
-npm run ios:build
-```
+## Bezpieczeństwo
 
-## Before Getting Started
+- JWT dla REST i WebSocket (`?token=`), brak sesji w trybie API.
+- Sejf szyfrowany Fernet po stronie backendu, klucz wyłącznie w środowisku serwera.
+- CSP w Tauri ogranicza źródła skryptów, stylów i połączeń.
+- Sandbox uruchamia kod w kontenerze Piston z limitami czasu.
+- Gateway dodaje nagłówki CORS, rate limit i nagłówek `X-Forwarded-For`.
 
-1. Change the `name` in `package.json`.
-2. Change `productName` and the unique `identifier` in `src-tauri/tauri.conf.json`.
-3. Change the package and library name in `src-tauri/Cargo.toml` and the corresponding invocation in `src-tauri/src/main.rs`.
-4. Replace `app-icon.svg`, then run `npx tauri icon app-icon.svg`.
-5. Limit permissions in `src-tauri/capabilities` and configure the CSP before production once you know which sources are required.
+## Licencja
 
-## Quality Checks
-
-```bash
-npm run typecheck && npm run lint && npm test && npm run build
-```
+MIT.
