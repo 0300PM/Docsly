@@ -116,3 +116,40 @@ npm run build
 ## Licencja
 
 MIT.
+
+## Szybki start (Docker)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+curl http://localhost:8080/health
+```
+
+Konto deweloperskie tworzy komenda `bootstrap` przy starcie API:
+`dev@docsly.local` / `docsly-dev`.
+
+| Usługa | Adres | Opis |
+| --- | --- | --- |
+| gateway | http://localhost:8080 | jedyny publiczny port, proxy HTTP + WS |
+| api | wewnętrzny `api:8000` | Django + DRF + Daphne (ASGI) |
+| db | wewnętrzny `db:5432` | PostgreSQL 16 |
+| redis | wewnętrzny `redis:6379` | kanały, cache, throttling |
+| piston | wewnętrzny `piston:2000` | sandbox wykonawczy |
+
+### Sandbox
+
+Środowiska Piston instalują się leniwie: pierwsze uruchomienie danego języka
+pobiera runtime (kilkanaście sekund), kolejne są natychmiastowe. Dostępne
+runtime'y: Python 3.10, JavaScript 20, TypeScript 5, Go 1.16, Rust 1.68,
+Java 15, Bash 5.2.
+
+### WebSockety
+
+Gateway tuneluje `Upgrade: websocket` bez buforowania, więc kanały Daphne
+działają przez ten sam port co REST.
+
+- `ws://localhost:8080/ws/presence/?token=<access>` — status, `ping`/`pong`, subskrypcja rozmowy
+- `ws://localhost:8080/ws/threads/<id>/?token=<access>` — historia i nowe wiadomości rozmowy
+
+Token JWT trafia w query string, bo przeglądarka nie pozwala ustawić nagłówka
+`Authorization` w `WebSocket`.

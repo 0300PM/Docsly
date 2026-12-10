@@ -11,7 +11,39 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
-from .serializers import ALLOWED_LANGUAGES, RunRequestSerializer
+from .serializers import ALLOWED_LANGUAGES, RUNTIME_VERSIONS, RunRequestSerializer
+
+
+def _execute(language: str, source: str) -> dict | None:
+    base = settings.PISTON_URL.rstrip("/")
+    body = {
+        "language": ALLOWED_LANGUAGES[language],
+        "version": RUNTIME_VERSIONS[language],
+        "files": [{"content": source}],
+        "stdin": "",
+        "run_timeout": RUN_TIMEOUT_MS,
+        "compile_timeout": COMPILE_TIMEOUT_MS,
+    }
+    with httpx.Client(timeout=45.0) as client:
+        try:
+            response = client.post(f"{base}/api/v2/execute", json=body)
+            if response.status_code == 400 and "runtime is unknown" in response.text:
+                install = client.post(
+                    f"{base}/api/v2/packages",
+                    json={"language": ALLOWED_LANGUAGES[language], "version": RUNTIME_VERSIONS[language]},
+                    timeout=180.0,
+                )
+                if install.status_code >= 400:
+                    return None
+                response = client.post(f"{base}/api/v2/execute", json=body)
+            response.raise_for_status()
+            return response.json()
+        except httpx.HTTPError:
+            return None
+
+
+RUN_TIMEOUT_MS = 3000
+COMPILE_TIMEOUT_MS = 3000
 
 
 class RunThrottle(UserRateThrottle):
@@ -29,24 +61,10 @@ class RunView(APIView):
         source = serializer.validated_data["source"]
 
         started = time.perf_counter()
-        try:
-            with httpx.Client(timeout=25.0) as client:
-                response = client.post(
-                    f"{settings.PISTON_URL.rstrip('/')}/api/v2/execute",
-                    json={
-                        "language": ALLOWED_LANGUAGES[language],
-                        "version": "*",
-                        "files": [{"content": source}],
-                        "stdin": "",
-                        "run_timeout": 8000,
-                        "compile_timeout": 10000,
-                    },
-                )
-                response.raise_for_status()
-                payload = response.json()
-        except httpx.HTTPError as exc:
+        payload = _execute(language, source)
+        if payload is None:
             return Response(
-                {"detail": f"Środowisko wykonawcze niedostępne: {exc}"},
+                {"detail": "Środowisko wykonawcze niedostępne. Spróbuj ponownie za chwilę."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -71,4 +89,12 @@ class ConfigView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
-        return Response({"endpoint": settings.PISTON_URL, "languages": list(ALLOWED_LANGUAGES)})
+        return Response(
+            {
+                "endpoint": settings.PISTON_URL,
+                "languages": [
+                    {"id": key, "runtime": value, "version": RUNTIME_VERSIONS[key]}
+                    for key, value in ALLOWED_LANGUAGES.items()
+                ],
+            }
+        )

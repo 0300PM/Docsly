@@ -50,7 +50,7 @@ class ThreadViewSet(
             return Response({"detail": "Brak treści."}, status=status.HTTP_400_BAD_REQUEST)
 
         ChatMessage.objects.create(thread=thread, role="user", content=prompt)
-        history = list(thread.messages.values("role", "content")[-20:])
+        history = list(thread.messages.values("role", "content").order_by("-created_at")[:20])[::-1]
         assistant = ChatMessage.objects.create(thread=thread, role="assistant", content="")
 
         def generate():

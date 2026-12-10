@@ -7,7 +7,12 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   clearScreen: false,
-  server: { port: 1420, strictPort: true, host: '0.0.0.0' },
+  server: {
+    port: 5173,
+    strictPort: true,
+    host: '0.0.0.0',
+    watch: { ignored: ['**/src-tauri/**', '**/backend/**', '**/gateway/**'] },
+  },
   build: {
     target: 'es2022',
     rollupOptions: {

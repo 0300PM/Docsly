@@ -53,11 +53,9 @@ export const DOCUMENT_KIND_LABEL: Record<string, string> = {
 export const RUNNABLE_LANGUAGES = [
   { id: 'python', label: 'Python', runtime: 'python', version: '3.10.0', filename: 'main.py' },
   { id: 'typescript', label: 'TypeScript', runtime: 'typescript', version: '5.0.3', filename: 'main.ts' },
-  { id: 'javascript', label: 'JavaScript', runtime: 'javascript', version: '18.15.0', filename: 'main.js' },
+  { id: 'javascript', label: 'JavaScript', runtime: 'javascript', version: '20.11.1', filename: 'main.js' },
   { id: 'go', label: 'Go', runtime: 'go', version: '1.16.2', filename: 'main.go' },
   { id: 'rust', label: 'Rust', runtime: 'rust', version: '1.68.2', filename: 'main.rs' },
-  { id: 'cpp', label: 'C++', runtime: 'c++', version: '10.2.0', filename: 'main.cpp' },
-  { id: 'csharp', label: 'C#', runtime: 'csharp', version: '6.12.0', filename: 'main.cs' },
   { id: 'java', label: 'Java', runtime: 'java', version: '15.0.2', filename: 'Main.java' },
   { id: 'bash', label: 'Bash', runtime: 'bash', version: '5.2.0', filename: 'main.sh' },
 ] as const

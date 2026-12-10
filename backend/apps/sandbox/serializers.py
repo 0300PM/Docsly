@@ -9,10 +9,18 @@ ALLOWED_LANGUAGES = {
     "javascript": "javascript",
     "go": "go",
     "rust": "rust",
-    "cpp": "c++",
-    "csharp": "csharp",
     "java": "java",
     "bash": "bash",
+}
+
+RUNTIME_VERSIONS = {
+    "python": "3.10.0",
+    "typescript": "5.0.3",
+    "javascript": "20.11.1",
+    "go": "1.16.2",
+    "rust": "1.68.2",
+    "java": "15.0.2",
+    "bash": "5.2.0",
 }
 
 MAX_SOURCE_BYTES = 128 * 1024

@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import select
 import signal
+import socket
 import sys
 import time
 from http.client import HTTPConnection, HTTPException
@@ -14,6 +16,7 @@ UPSTREAM = urlsplit(os.environ.get("UPSTREAM_URL", "http://api:8000"))
 PORT = int(os.environ.get("PORT", "8080"))
 HOST = os.environ.get("HOST", "0.0.0.0")
 HEALTH_PATH = "/health"
+INFO_PATH = "/"
 UPSTREAM_HEALTH = os.environ.get("UPSTREAM_HEALTH_PATH", "/api/health/")
 TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "30"))
 RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "600"))
@@ -76,6 +79,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
+        if self.headers.get("upgrade", "").lower() == "websocket":
+            self._tunnel()
+            return
         self._handle("GET")
 
     def do_POST(self) -> None:
@@ -89,6 +95,42 @@ class GatewayHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         self._handle("DELETE")
+
+    def _tunnel(self) -> None:
+        self.close_connection = True
+        try:
+            upstream = socket.create_connection((UPSTREAM.hostname, UPSTREAM.port or 80), timeout=TIMEOUT)
+        except OSError as exc:
+            log.warning("websocket upstream unreachable: %s", exc)
+            self._json(502, {"detail": "Backend nie odpowiada."})
+            return
+
+        upstream.settimeout(None)
+        self.connection.settimeout(None)
+        client = self.connection
+        lines = [f"{self.command} {UPSTREAM.path}{self.path} HTTP/1.1", f"host: {self.headers.get('host', UPSTREAM.netloc)}"]
+        lines.extend(f"{key}: {value}" for key, value in self.headers.items() if key.lower() != "host")
+        try:
+            upstream.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("latin-1"))
+        except OSError:
+            upstream.close()
+            return
+
+        sockets = [client, upstream]
+        try:
+            while True:
+                readable, _, failed = select.select(sockets, [], sockets, 300)
+                if failed or not readable:
+                    break
+                for source in readable:
+                    data = source.recv(65536)
+                    if not data:
+                        raise ConnectionResetError
+                    (upstream if source is client else client).sendall(data)
+        except (OSError, ValueError):
+            pass
+        finally:
+            upstream.close()
 
     def _cors(self) -> None:
         origin = self.headers.get("origin", "*")
@@ -118,6 +160,21 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self.send_header("cache-control", "no-store")
             self.end_headers()
             self._write(payload)
+            return
+
+        if self.path in (INFO_PATH, "/info") and method == "GET":
+            self._json(
+                200,
+                {
+                    "gateway": "ok",
+                    "upstream": UPSTREAM.geturl(),
+                    "endpoints": {
+                        "health": HEALTH_PATH,
+                        "api": "/api/",
+                        "websocket": "/ws/presence/?token=<jwt>",
+                    },
+                },
+            )
             return
 
         client = self.headers.get("x-forwarded-for") or self.client_address[0]
