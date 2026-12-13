@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { NAV_ITEMS } from './navigation'
 
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'dashboard', component: () => import('@/views/DashboardView.vue') },
@@ -15,8 +16,18 @@ const routes: RouteRecordRaw[] = [
   { path: '/skrzynka', name: 'inbox', component: () => import('@/views/InboxView.vue') },
   { path: '/aktywnosc', name: 'activity', component: () => import('@/views/ActivityView.vue') },
   { path: '/ustawienia', name: 'settings', component: () => import('@/views/SettingsView.vue') },
-  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+  },
 ]
+
+const TITLES: Record<string, string> = {
+  ...Object.fromEntries(NAV_ITEMS.map((item) => [item.name, item.label])),
+  settings: 'Ustawienia',
+  'not-found': 'Nie znaleziono',
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -25,23 +36,7 @@ const router = createRouter({
 })
 
 router.afterEach((to) => {
-  const titles: Record<string, string> = {
-    dashboard: 'Pulpit',
-    notes: 'Notatki',
-    documents: 'Dokumenty',
-    chat: 'Asystent',
-    sandbox: 'Sandbox',
-    tasks: 'Zadania',
-    crm: 'Kontakty',
-    pipeline: 'Pipeline',
-    finance: 'Finanse',
-    vault: 'Sejf',
-    inbox: 'Skrzynka',
-    activity: 'Aktywność',
-    settings: 'Ustawienia',
-    'not-found': 'Nie znaleziono',
-  }
-  const label = titles[String(to.name)] ?? 'Docsly'
+  const label = TITLES[String(to.name)] ?? 'Docsly'
   document.title = `${label} · Docsly`
 })
 
