@@ -1,3 +1,4 @@
+import { dateFormatter, numberFormatter, relativeFormatter } from '@/lib/formatters'
 import type { PipelineItem, Priority, TaskItem, Transaction } from './models'
 
 const dayMs = 86_400_000
@@ -6,14 +7,14 @@ export const startOfDay = (value: Date): Date =>
   new Date(value.getFullYear(), value.getMonth(), value.getDate())
 
 export const money = (value: number, currency = 'PLN', locale = 'pl-PL'): string =>
-  new Intl.NumberFormat(locale, {
+  numberFormatter(locale, {
     style: 'currency',
     currency,
     maximumFractionDigits: value % 1 === 0 ? 0 : 2,
   }).format(value)
 
 export const compactNumber = (value: number, locale = 'pl-PL'): string =>
-  new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+  numberFormatter(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
 export const relativeTime = (iso: string, locale = 'pl-PL'): string => {
   if (!iso) return '—'
@@ -26,7 +27,7 @@ export const relativeTime = (iso: string, locale = 'pl-PL'): string => {
     ['minute', 60_000],
     ['second', 1000],
   ]
-  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const formatter = relativeFormatter(locale)
   for (const [unit, size] of units) {
     if (Math.abs(diff) >= size || unit === 'second') {
       return formatter.format(Math.round(diff / size), unit)
@@ -37,25 +38,28 @@ export const relativeTime = (iso: string, locale = 'pl-PL'): string => {
 
 export const formatDate = (iso: string | null, locale = 'pl-PL'): string =>
   iso
-    ? new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric' }).format(
+    ? dateFormatter(locale, { day: '2-digit', month: 'short', year: 'numeric' }).format(
         new Date(iso),
       )
     : '—'
 
 export const formatDateTime = (iso: string, locale = 'pl-PL'): string =>
-  new Intl.DateTimeFormat(locale, {
+  dateFormatter(locale, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(iso))
 
+export const formatLongDate = (iso: string, locale = 'pl-PL'): string =>
+  dateFormatter(locale, { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(iso))
+
 export const isOverdue = (task: TaskItem): boolean =>
   Boolean(
     task.dueDate &&
-      task.status !== 'completed' &&
-      task.status !== 'cancelled' &&
-      new Date(task.dueDate).getTime() < startOfDay(new Date()).getTime(),
+    task.status !== 'completed' &&
+    task.status !== 'cancelled' &&
+    new Date(task.dueDate).getTime() < startOfDay(new Date()).getTime(),
   )
 
 export const isDueToday = (task: TaskItem): boolean => {

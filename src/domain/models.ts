@@ -204,6 +204,8 @@ export const emptyData = (): WorkspaceData => ({
 
 export type CollectionKey = keyof WorkspaceData
 
+export const isCollectionKey = (value: string): value is CollectionKey => value in emptyData()
+
 export const id = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
