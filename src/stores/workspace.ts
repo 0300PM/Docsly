@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { slugify } from '@/domain/collections'
 import { emptyData, id, now } from '@/domain/models'
 import type {
   ActivityEntry,
@@ -12,25 +13,29 @@ import type {
   WorkspaceData,
 } from '@/domain/models'
 import { createApiRepository } from '@/lib/api-repository'
-import { createLocalRepository } from '@/lib/local-repository'
+import { createLocalRepository, saveLocalWorkspace } from '@/lib/local-repository'
 import type { Repository } from '@/lib/repository'
+import { createDebouncer } from '@/lib/storage'
 import { useSettingsStore } from './settings'
 
-type Field<K extends CollectionKey> = Omit<WorkspaceData[K][number], 'id' | 'createdAt' | 'updatedAt'>
+type Entity<K extends CollectionKey> = WorkspaceData[K][number]
+type Field<K extends CollectionKey> = Omit<Entity<K>, 'id' | 'createdAt' | 'updatedAt'>
 
-const defaults = (): WorkspaceData => emptyData()
+const PERSIST_DELAY = 320
+
+const createWorkspace = (): Workspace => ({
+  id: '',
+  name: 'Moja przestrzeń',
+  slug: 'moja-przestrzen',
+  plan: 'free',
+  createdAt: now(),
+})
 
 export const useWorkspaceStore = defineStore('workspace', () => {
   const settings = useSettingsStore()
 
-  const workspace = ref<Workspace>({
-    id: '',
-    name: 'Moja przestrzeń',
-    slug: 'moja-przestrzen',
-    plan: 'free',
-    createdAt: now(),
-  })
-  const data = ref<WorkspaceData>(defaults())
+  const workspace = ref<Workspace>(createWorkspace())
+  const data = shallowRef<WorkspaceData>(emptyData())
   const ready = ref(false)
   const syncing = ref(false)
   const lastSyncError = ref('')
@@ -38,102 +43,79 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   const repository = computed<Repository>(() =>
     settings.settings.viewMode === 'public'
-      ? createApiRepository({
-          baseUrl: settings.settings.gatewayUrl,
-          token: sessionStorage.getItem('docsly.token') ?? '',
-        })
+      ? createApiRepository({ baseUrl: settings.settings.gatewayUrl })
       : createLocalRepository(),
   )
 
-  const collections = computed(() => ({
-    notes: data.value.notes,
-    documents: data.value.documents,
-    threads: data.value.threads,
-    messages: data.value.messages,
-    snippets: data.value.snippets,
-    contacts: data.value.contacts,
-    organizations: data.value.organizations,
-    pipeline: data.value.pipeline,
-    tasks: data.value.tasks,
-    transactions: data.value.transactions,
-    vault: data.value.vault,
-    inbox: data.value.inbox,
-    activity: data.value.activity,
-  }))
+  const writes = createDebouncer(PERSIST_DELAY)
 
-  const persistTimers = new Map<CollectionKey, ReturnType<typeof setTimeout>>()
-
-  const persist = (key: CollectionKey) => {
-    const current = persistTimers.get(key)
-    if (current) clearTimeout(current)
-    persistTimers.set(
-      key,
-      setTimeout(async () => {
-        persistTimers.delete(key)
-        if (settings.settings.viewMode === 'public') {
-          try {
-            await repository.value.save(key, data.value[key])
-            lastSyncError.value = ''
-          } catch (error) {
-            lastSyncError.value = error instanceof Error ? error.message : String(error)
-          }
-        }
-      }, 320),
-    )
+  const commit = <K extends CollectionKey>(key: K, items: WorkspaceData[K]) => {
+    data.value = { ...data.value, [key]: items } as WorkspaceData
+    const repo = repository.value
+    writes.schedule(key, () => {
+      void repo.save(key, items as unknown[]).then(
+        () => {
+          lastSyncError.value = ''
+        },
+        (error: unknown) => {
+          lastSyncError.value = error instanceof Error ? error.message : String(error)
+        },
+      )
+    })
   }
 
-  const replace = <K extends CollectionKey>(key: K, items: WorkspaceData[K]) => {
-    ;(data.value[key] as unknown) = items
-    persist(key)
+  const flushWrites = () => {
+    writes.flush('all', () => repository.value.flush?.())
   }
 
-  const log = (type: ActivityType, title: string, detail = '') => {
-    const entry: ActivityEntry = {
-      id: id(),
-      type,
-      title,
-      detail,
-      actor: 'Ty',
-      createdAt: now(),
-    }
-    replace('activity', [entry, ...data.value.activity].slice(0, 200))
-  }
-
-  const add = <K extends CollectionKey>(key: K, fields: Field<K>): WorkspaceData[K][number] => {
+  const add = <K extends CollectionKey>(key: K, fields: Field<K>): Entity<K> => {
     const stamp = now()
-    const entity = { id: id(), createdAt: stamp, updatedAt: stamp, ...fields } as WorkspaceData[K][number]
-    replace(key, [entity, ...data.value[key]] as unknown as WorkspaceData[K])
+    const entity = { id: id(), createdAt: stamp, updatedAt: stamp, ...fields } as Entity<K>
+    commit(key, [entity, ...data.value[key]] as WorkspaceData[K])
     return entity
   }
 
   const update = <K extends CollectionKey>(
     key: K,
     entityId: string,
-    patch: Partial<WorkspaceData[K][number]>,
+    patch: Partial<Entity<K>>,
   ): void => {
-    replace(
-      key,
-      data.value[key].map((item) =>
-        (item as { id: string }).id === entityId
-          ? ({ ...item, ...patch, updatedAt: now() } as WorkspaceData[K][number])
-          : item,
-      ) as unknown as WorkspaceData[K],
-    )
+    const items = data.value[key].map((item) =>
+      (item as { id: string }).id === entityId
+        ? ({ ...item, ...patch, updatedAt: now() } as Entity<K>)
+        : item,
+    ) as WorkspaceData[K]
+    commit(key, items)
   }
 
   const remove = <K extends CollectionKey>(key: K, entityId: string): void => {
-    replace(
+    commit(
       key,
-      data.value[key].filter((item) => (item as { id: string }).id !== entityId) as unknown as WorkspaceData[K],
+      data.value[key].filter(
+        (item) => (item as { id: string }).id !== entityId,
+      ) as WorkspaceData[K],
     )
   }
 
+  const replace = <K extends CollectionKey>(key: K, items: WorkspaceData[K]): void => {
+    commit(key, items)
+  }
+
+  const log = (type: ActivityType, title: string, detail = '') => {
+    const entry: ActivityEntry = { id: id(), type, title, detail, actor: 'Ty', createdAt: now() }
+    commit('activity', [entry, ...data.value.activity].slice(0, 200))
+  }
+
   const hydrate = async () => {
+    const repo = repository.value
     syncing.value = true
     try {
-      const repo = repository.value
-      workspace.value = await repo.loadWorkspace()
-      data.value = await repo.loadData()
+      const [loadedWorkspace, loadedData] = await Promise.all([
+        repo.loadWorkspace(),
+        repo.loadData(),
+      ])
+      workspace.value = loadedWorkspace
+      data.value = loadedData
       lastSyncError.value = ''
     } catch (error) {
       lastSyncError.value = error instanceof Error ? error.message : String(error)
@@ -145,9 +127,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   const renameWorkspace = (name: string) => {
     workspace.value = { ...workspace.value, name, slug: slugify(name) }
+    saveLocalWorkspace(workspace.value)
+    const rename = repository.value.renameWorkspace
+    if (rename) void rename.call(repository.value, name)
   }
 
-  const streamChat = async (threadId: string, prompt: string, signal: AbortSignal): Promise<string> => {
+  const streamChat = async (
+    threadId: string,
+    prompt: string,
+    signal: AbortSignal,
+  ): Promise<string> => {
     const userMessage: ChatMessage = {
       id: id(),
       threadId,
@@ -162,12 +151,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       content: '',
       createdAt: now(),
     }
-    replace('messages', [...data.value.messages, userMessage, assistantMessage])
+    commit('messages', [...data.value.messages, userMessage, assistantMessage])
 
     const thread = data.value.threads.find((item) => item.id === threadId)
-    if (thread && thread.title === 'Nowa rozmowa') {
+    if (thread?.title === 'Nowa rozmowa')
       update('threads', threadId, { title: prompt.slice(0, 48) })
-    }
 
     let answer = ''
     try {
@@ -176,10 +164,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         update('messages', assistantMessage.id, { content: answer })
       }
     } catch (error) {
-      if (!signal.aborted) {
-        answer = `Nie udało się pobrać odpowiedzi: ${error instanceof Error ? error.message : String(error)}`
-        update('messages', assistantMessage.id, { content: answer })
-      }
+      if (signal.aborted) return answer
+      answer = `Nie udało się pobrać odpowiedzi: ${error instanceof Error ? error.message : String(error)}`
+      update('messages', assistantMessage.id, { content: answer })
     }
     update('threads', threadId, { updatedAt: now() })
     log('note', 'Zapytanie do asystenta', prompt.slice(0, 80))
@@ -195,7 +182,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       output: result.output,
       failed: result.failed,
       durationMs: result.durationMs,
-    } as unknown as Field<'snippets'>)
+    } as Field<'snippets'>)
     log('deploy', 'Uruchomienie kodu', language)
     return snippet
   }
@@ -207,14 +194,25 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       tags: [],
       pinned: false,
       folder: 'Notatki',
-    } as unknown as Field<'notes'>)
+    } as Field<'notes'>)
 
   watch(
     () => settings.settings.viewMode,
-    async () => {
-      await hydrate()
+    () => {
+      void hydrate()
     },
   )
+
+  const onHide = () => flushWrites()
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHide)
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', onHide)
+
+  onScopeDispose(() => {
+    document.removeEventListener('visibilitychange', onHide)
+    window.removeEventListener('pagehide', onHide)
+    flushWrites()
+    repository.value.dispose?.()
+  })
 
   return {
     workspace,
@@ -223,7 +221,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     syncing,
     lastSyncError,
     search,
-    collections,
     repository,
     hydrate,
     renameWorkspace,
@@ -235,15 +232,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     streamChat,
     runSnippet,
     createNote,
+    flushWrites,
   }
 })
-
-const slugify = (value: string): string =>
-  value
-    .toLocaleLowerCase()
-    .replace(/ł/g, 'l')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 48) || 'workspace'

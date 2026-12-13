@@ -16,6 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "api": "node scripts/api.mjs",
+    "api:install": "node scripts/api-install.mjs",
     "test:watch": "vitest",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",

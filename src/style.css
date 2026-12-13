@@ -13,8 +13,9 @@
   --color-line-strong: #2a2a2a;
   --color-ink: #e5e5e5;
   --color-dim: #a3a3a3;
-  --color-muted: #525252;
+  --color-muted: #7a7a7a;
   --color-accent: #a8ff00;
+  --color-accent-ink: #0a0a0a;
   --color-accent-soft: #a8ff0014;
   --color-danger: #ff5f56;
   --color-warn: #ffbd2e;
@@ -39,6 +40,7 @@
     --app-ink: var(--color-ink);
     --app-dim: var(--color-dim);
     --app-muted: var(--color-muted);
+    --app-focus: var(--color-accent);
   }
 
   :root.light {
@@ -47,10 +49,11 @@
     --app-surface: #ffffff;
     --app-raised: #f4f4f4;
     --app-line: #e5e5e5;
-    --app-line-strong: #d4d4d4;
+    --app-line-strong: #cfcfcf;
     --app-ink: #0a0a0a;
     --app-dim: #525252;
-    --app-muted: #a3a3a3;
+    --app-muted: #6b6b6b;
+    --app-focus: #3f6600;
   }
 
   *,
@@ -80,11 +83,11 @@
 
   ::selection {
     background: var(--color-accent);
-    color: #0a0a0a;
+    color: var(--color-accent-ink);
   }
 
   :focus-visible {
-    outline: 1px solid var(--color-accent);
+    outline: 2px solid var(--app-focus);
     outline-offset: 2px;
   }
 
@@ -108,6 +111,7 @@
   input::placeholder,
   textarea::placeholder {
     color: var(--app-muted);
+    opacity: 1;
   }
 
   ::-webkit-scrollbar {
@@ -134,17 +138,28 @@
     *::before,
     *::after {
       animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
     }
+  }
+
+  :root.reduce-motion *,
+  :root.reduce-motion *::before,
+  :root.reduce-motion *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @utility focus-ring {
-  outline: 1px solid transparent;
+  outline: 2px solid transparent;
   outline-offset: 2px;
 
   &:focus-visible {
-    outline-color: var(--color-accent);
+    outline-color: var(--app-focus);
   }
 }
 
@@ -158,10 +173,31 @@
 }
 
 @layer components {
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 80;
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    transform: translateY(-200%);
+    transition: transform 0.12s var(--ease-out-soft);
+  }
+
+  .skip-link:focus-visible {
+    transform: translateY(0);
+    outline: 2px solid var(--app-ink);
+    outline-offset: 2px;
+  }
+
   .field {
     width: 100%;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--app-line);
+    border: 1px solid var(--app-line-strong);
     background: var(--app-bg);
     padding: 0.5rem 0.7rem;
     font-size: 13px;
@@ -169,20 +205,25 @@
   }
 
   .field:hover {
-    border-color: var(--app-line-strong);
+    border-color: var(--app-muted);
   }
 
-  .field:focus {
-    border-color: var(--color-accent);
-    outline: none;
+  .field:focus-visible {
+    border-color: var(--app-focus);
+    outline: 2px solid var(--app-focus);
+    outline-offset: 1px;
+  }
+
+  .field[aria-invalid='true'] {
+    border-color: var(--color-danger);
   }
 
   .label {
     display: block;
-    font-size: 11px;
-    letter-spacing: 0.08em;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--app-muted);
+    color: var(--app-dim);
     margin-bottom: 0.35rem;
   }
 

@@ -2,7 +2,7 @@
 
 Przestrzeń pracy dla programistów i zespołów biurowych. Notatki, dokumenty, asystent, sandbox kodu,
 kontakty, pipeline, zadania, finanse, sejf, skrzynka i historia aktywności w jednym, minimalnym
-interfejsie — lokalnie w przeglądarce lub przez własny backend.
+interfejsie — lokalnie w przeglądarce albo przez lokalny backend FastAPI z bazą SQLite.
 
 - Dokumentacja polska: ten plik
 - English documentation: [docs/README.en.md](docs/README.en.md)
@@ -10,15 +10,18 @@ interfejsie — lokalnie w przeglądarce lub przez własny backend.
 
 ## Stack
 
-| Warstwa    | Technologia                                                    |
-| ---------- | -------------------------------------------------------------- |
-| Frontend   | Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS 4, Vite 7   |
-| Desktop    | Tauri 2 (Windows, macOS, Linux) oraz Android i iOS             |
-| Backend    | Django 5, Django REST Framework, SimpleJWT, Channels, Daphne   |
-| Dane       | PostgreSQL 16, Redis 7 (kanały WebSocket)                      |
-| Sandbox    | Piston (uruchamianie kodu w izolowanym kontenerze)             |
-| Gateway    | własny proxy HTTP/WS do kontenerów + `/health`, rate limit     |
-| Orkiestracja | Docker Compose                                               |
+| Warstwa          | Technologia                                                  |
+| ---------------- | ------------------------------------------------------------ |
+| Frontend         | Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS 4, Vite 7 |
+| Desktop          | Tauri 2 (Windows, macOS, Linux)                              |
+| Backend          | FastAPI, SQLAlchemy 2, Pydantic 2, Uvicorn (ASGI)            |
+| Dane             | SQLite w trybie WAL, plik `backend/var/docsly.db`            |
+| Uwierzytelnianie | JWT (HS256) + bcrypt, jeden lokalny użytkownik startowy      |
+| Sandbox          | Piston (uruchamianie kodu w izolowanym kontenerze)           |
+| Orkiestracja     | Docker Compose (opcjonalnie, API + Piston)                   |
+
+Cały backend to jedna aplikacja ASGI: REST, SSE i WebSockety obsługuje ten sam proces, więc nie ma
+już osobnego gatewaya ani Redisa.
 
 ## Szybki start
 
@@ -32,21 +35,37 @@ npm run dev
 Aplikacja działa wtedy w trybie lokalnym: dane trzyma `localStorage`, asystent odpowiada
 demonstracyjnie, a sandbox nie uruchamia kodu poza przeglądarką.
 
-### Pełny stack
+### Backend FastAPI
 
 ```bash
-cp .env.example .env
-docker compose up --build
+npm run api:install   # tworzy backend/.venv i instaluje zależności
+npm run api           # uvicorn main:app na http://127.0.0.1:8000
 ```
 
-Po starcie:
+Ręcznie, bez skryptów npm:
 
-- gateway: `http://localhost:8080` (`/health` zwraca stan API)
-- API: `http://localhost:8080/api/`
-- token: `POST /api/auth/token/` z `{"username": "dev@docsly.local", "password": "docsly-dev"}`
-- WebSocket: `ws://localhost:8080/ws/presence/?token=<JWT>`
+```bash
+python -m venv backend/.venv
+backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
+backend/.venv/Scripts/python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
 
-W ustawieniach aplikacji wybierz **Źródło danych → API**, wpisz adres gateway i token.
+Przy pierwszym starcie powstaje baza `backend/var/docsly.db` i konto startowe
+`dev@docsly.local` / `docsly-dev`. Frontend loguje się nim automatycznie — w Ustawieniach wystarczy
+przełączyć **Źródło danych → FastAPI**.
+
+- API: `http://127.0.0.1:8000/api/`
+- zdrowie: `GET /api/health/` → `{"status":"ok","database":"up","version":"2.0.0"}`
+- token: `POST /api/auth/token/` z `{"email":"dev@docsly.local","password":"docsly-dev"}`
+- WebSocket: `ws://127.0.0.1:8000/ws/presence/?token=<JWT>`
+
+### Docker (opcjonalnie)
+
+```bash
+cp backend/.env.example backend/.env
+docker compose up --build
+docker compose --profile sandbox up --build   # dodatkowo Piston
+```
 
 ### Desktop
 
@@ -57,31 +76,60 @@ npm run desktop:build
 
 ## Moduły
 
-| Moduł        | Co robi                                                              |
-| ------------ | -------------------------------------------------------------------- |
-| Pulpit       | zadania na dziś, postęp, pipeline, przypięte notatki, aktywność      |
-| Notatki      | edytor z tagami, folderami i przypinaniem                            |
-| Dokumenty    | dokumenty, arkusze, tablice, specyfikacje + link publiczny           |
-| Asystent     | rozmowy ze strumieniowaną odpowiedzią (SSE)                          |
-| Sandbox      | uruchamianie kodu w 9 językach, historia uruchomień                  |
-| Zadania      | priorytety, terminy, statusy, tagi, filtry                           |
-| Kontakty     | osoby i organizacje, wartości, statusy                               |
-| Pipeline     | 5 etapów, wartość ważona, drag & drop                                |
-| Finanse      | przychody, koszty, przepływy miesięczne, kategorie                   |
-| Sejf         | dane dostępowe, siła hasła, kopiowanie                               |
-| Skrzynka     | wiadomości, ważne, nieprzeczytane                                    |
-| Aktywność    | dziennik zdarzeń z całej przestrzeni                                 |
-| Ustawienia   | motyw, język, waluta, źródło danych, test gateway                    |
+| Moduł      | Co robi                                                         |
+| ---------- | --------------------------------------------------------------- |
+| Pulpit     | zadania na dziś, postęp, pipeline, przypięte notatki, aktywność |
+| Notatki    | edytor z tagami, folderami i przypinaniem                       |
+| Dokumenty  | dokumenty, arkusze, tablice, specyfikacje + link publiczny      |
+| Asystent   | rozmowy ze strumieniowaną odpowiedzią (SSE)                     |
+| Sandbox    | uruchamianie kodu w 9 językach, historia uruchomień             |
+| Zadania    | priorytety, terminy, statusy, tagi, filtry                      |
+| Kontakty   | osoby i organizacje, wartości, statusy                          |
+| Pipeline   | 5 etapów, wartość ważona, drag & drop                           |
+| Finanse    | przychody, koszty, przepływy miesięczne, kategorie              |
+| Sejf       | dane dostępowe, siła hasła, kopiowanie                          |
+| Skrzynka   | wiadomości, ważne, nieprzeczytane                               |
+| Aktywność  | dziennik zdarzeń z całej przestrzeni                            |
+| Ustawienia | motyw, język, waluta, źródło danych, test połączenia            |
+
+## API
+
+Każda kolekcja ma ten sam kontrakt: `GET /api/<kolekcja>/`, `POST /api/<kolekcja>/`,
+`GET|PATCH|DELETE /api/<kolekcja>/{id}/`. Pola są w camelCase, tak jak w froncie.
+
+| Ścieżka                          | Zawartość                                |
+| -------------------------------- | ---------------------------------------- |
+| `/api/notes/`                    | notatki                                  |
+| `/api/documents/`                | dokumenty                                |
+| `/api/documents/{id}/share/`     | przełączenie publicznego linku           |
+| `/api/public/documents/{id}/`    | dokument bez tokenu (tylko udostępniony) |
+| `/api/crm/contacts/`             | kontakty                                 |
+| `/api/crm/organizations/`        | organizacje                              |
+| `/api/crm/pipeline/`             | pozycje pipeline                         |
+| `/api/crm/pipeline/{id}/stage/`  | zmiana etapu i prawdopodobieństwa        |
+| `/api/tasks/`                    | zadania                                  |
+| `/api/finance/transactions/`     | transakcje                               |
+| `/api/vault/`                    | wpisy sejfu (sekret szyfrowany Fernet)   |
+| `/api/inbox/`                    | skrzynka                                 |
+| `/api/activity/`                 | dziennik aktywności                      |
+| `/api/chat/threads/`             | rozmowy asystenta                        |
+| `/api/chat/messages/`            | wiadomości                               |
+| `/api/chat/snippets/`            | snippety sandboxa                        |
+| `/api/chat/threads/{id}/stream/` | strumień SSE z odpowiedzią asystenta     |
+| `/api/sandbox/run/`              | uruchomienie kodu przez Piston           |
+| `/api/workspace/`                | nazwa i slug przestrzeni                 |
+| `/api/workspace/snapshot/`       | cała przestrzeń jednym zapytaniem        |
+| `/api/health/`                   | stan API i bazy                          |
 
 ## Skróty klawiaturowe
 
-| Skrót            | Działanie                        |
-| ---------------- | -------------------------------- |
-| `Ctrl K` / `⌘ K` | wyszukiwanie globalne            |
-| `g` + `d n o a s z k p f w i y` | przejście do modułu |
-| `n` (na pulpicie) | nowa notatka                    |
-| `Enter`          | wyślij w asystencie              |
-| `Ctrl Enter`     | uruchom kod w sandboxie          |
+| Skrót                           | Działanie               |
+| ------------------------------- | ----------------------- |
+| `Ctrl K` / `⌘ K`                | wyszukiwanie globalne   |
+| `g` + `d n o a s z k p f w i y` | przejście do modułu     |
+| `n` (na pulpicie)               | nowa notatka            |
+| `Enter`                         | wyślij w asystencie     |
+| `Ctrl Enter`                    | uruchom kod w sandboxie |
 
 ## Jakość
 
@@ -90,66 +138,36 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+backend/.venv/Scripts/python -m pytest backend/tests -q
 ```
 
 ## Zmienne środowiskowe
 
-| Zmienna                  | Opis                                          |
-| ------------------------ | --------------------------------------------- |
-| `DJANGO_SECRET_KEY`      | klucz Django (wymagany na produkcji)          |
-| `POSTGRES_*`             | dane bazy PostgreSQL                          |
-| `REDIS_URL`              | adres Redis dla kanałów                       |
-| `CORS_ALLOWED_ORIGINS`   | dozwolone originy frontendu                   |
-| `ASSISTANT_PROVIDER_URL` | endpoint modelu (OpenAI-compatible, streaming) |
-| `ASSISTANT_API_KEY`      | klucz dostawcy modelu                         |
-| `VAULT_SECRET`           | klucz szyfrowania sejfu (Fernet)              |
-| `RATE_LIMIT_PER_MINUTE`  | limit żądań gateway                           |
+Prefiks `DOCSLY_`; wartości można trzymać w `backend/.env` (wzór: `backend/.env.example`).
+
+| Zmienna                         | Opis                                                    |
+| ------------------------------- | ------------------------------------------------------- |
+| `DOCSLY_SECRET_KEY`             | klucz JWT (min. 32 bajty na produkcji)                  |
+| `DOCSLY_DATABASE_PATH`          | ścieżka pliku SQLite, domyślnie `backend/var/docsly.db` |
+| `DOCSLY_VAULT_SECRET`           | klucz Fernet sejfu (pusty = wyprowadzony z sekretu)     |
+| `DOCSLY_BOOTSTRAP_EMAIL`        | konto startowe (domyślnie `dev@docsly.local`)           |
+| `DOCSLY_BOOTSTRAP_PASSWORD`     | hasło konta startowego                                  |
+| `DOCSLY_ASSISTANT_PROVIDER_URL` | endpoint modelu (OpenAI-compatible, streaming)          |
+| `DOCSLY_ASSISTANT_API_KEY`      | klucz dostawcy modelu                                   |
+| `DOCSLY_ASSISTANT_MODEL`        | nazwa modelu                                            |
+| `DOCSLY_PISTON_URL`             | adres Piston (domyślnie `http://localhost:2000`)        |
+| `DOCSLY_SANDBOX_ENABLED`        | wyłączenie sandboxa (`false`)                           |
+| `DOCSLY_ALLOWED_ORIGINS`        | dozwolone originy frontendu                             |
 
 ## Bezpieczeństwo
 
-- JWT dla REST i WebSocket (`?token=`), brak sesji w trybie API.
-- Sejf szyfrowany Fernet po stronie backendu, klucz wyłącznie w środowisku serwera.
-- CSP w Tauri ogranicza źródła skryptów, stylów i połączeń.
-- Sandbox uruchamia kod w kontenerze Piston z limitami czasu.
-- Gateway dodaje nagłówki CORS, rate limit i nagłówek `X-Forwarded-For`.
+- JWT (HS256) dla REST i WebSocket (`?token=`), bcrypt dla haseł, brak sesji serwerowych.
+- Sejf szyfrowany Fernet po stronie backendu, klucz wyłącznie w środowisku procesu.
+- Każde zapytanie jest ograniczone do przestrzeni zalogowanego użytkownika.
+- CSP w Tauri ogranicza źródła skryptów, stylów i połączeń do `127.0.0.1:8000`.
+- Sandbox uruchamia kod w kontenerze Piston z limitami czasu i pamięci.
+- Limit żądań na minutę pilnuje middleware w aplikacji, bez zewnętrznego proxy.
 
 ## Licencja
 
 MIT.
-
-## Szybki start (Docker)
-
-```bash
-cp .env.example .env
-docker compose up -d --build
-curl http://localhost:8080/health
-```
-
-Konto deweloperskie tworzy komenda `bootstrap` przy starcie API:
-`dev@docsly.local` / `docsly-dev`.
-
-| Usługa | Adres | Opis |
-| --- | --- | --- |
-| gateway | http://localhost:8080 | jedyny publiczny port, proxy HTTP + WS |
-| api | wewnętrzny `api:8000` | Django + DRF + Daphne (ASGI) |
-| db | wewnętrzny `db:5432` | PostgreSQL 16 |
-| redis | wewnętrzny `redis:6379` | kanały, cache, throttling |
-| piston | wewnętrzny `piston:2000` | sandbox wykonawczy |
-
-### Sandbox
-
-Środowiska Piston instalują się leniwie: pierwsze uruchomienie danego języka
-pobiera runtime (kilkanaście sekund), kolejne są natychmiastowe. Dostępne
-runtime'y: Python 3.10, JavaScript 20, TypeScript 5, Go 1.16, Rust 1.68,
-Java 15, Bash 5.2.
-
-### WebSockety
-
-Gateway tuneluje `Upgrade: websocket` bez buforowania, więc kanały Daphne
-działają przez ten sam port co REST.
-
-- `ws://localhost:8080/ws/presence/?token=<access>` — status, `ping`/`pong`, subskrypcja rozmowy
-- `ws://localhost:8080/ws/threads/<id>/?token=<access>` — historia i nowe wiadomości rozmowy
-
-Token JWT trafia w query string, bo przeglądarka nie pozwala ustawić nagłówka
-`Authorization` w `WebSocket`.

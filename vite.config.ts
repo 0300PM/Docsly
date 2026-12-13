@@ -15,10 +15,14 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    cssCodeSplit: true,
+    reportCompressedSize: false,
+    chunkSizeWarningLimit: 320,
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor: ['vue', 'vue-router', 'pinia'],
+          'vue-vendor': ['vue', 'vue-router'],
+          store: ['pinia'],
         },
       },
     },

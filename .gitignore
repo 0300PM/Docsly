@@ -12,6 +12,7 @@ src-tauri/gen
 .legacy
 __pycache__/
 *.pyc
+backend/var/
 backend/staticfiles/
 backend/db.sqlite3
 .env
