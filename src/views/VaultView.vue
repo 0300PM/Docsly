@@ -28,7 +28,9 @@ const entries = computed(() =>
     .sort((a, b) => a.service.localeCompare(b.service)),
 )
 
-const weak = computed(() => workspace.data.vault.filter((entry) => passwordStrength(entry.secret) === 'weak').length)
+const weak = computed(
+  () => workspace.data.vault.filter((entry) => passwordStrength(entry.secret) === 'weak').length,
+)
 
 const createEntry = () => {
   const service = form.value.service.trim()
@@ -75,9 +77,12 @@ const strengthLabel = (value: string) => {
       <AppButton variant="primary" size="sm" :icon="Plus" @click="creating = true">Wpis</AppButton>
     </div>
 
-    <p class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] px-3 py-2 text-[11.5px] text-[var(--app-muted)]">
-      Wpisów zapisanych lokalnie: <span class="mono text-[var(--app-dim)]">{{ workspace.data.vault.length }}</span>.
-      W trybie API dane są szyfrowane po stronie backendu — klucz nie opuszcza serwera.
+    <p
+      class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] px-3 py-2 text-[12px] text-[var(--app-muted)]"
+    >
+      Wpisów zapisanych lokalnie:
+      <span class="mono text-[var(--app-dim)]">{{ workspace.data.vault.length }}</span
+      >. W trybie API dane są szyfrowane po stronie backendu — klucz nie opuszcza serwera.
     </p>
 
     <ul v-if="entries.length" class="flex flex-col gap-1.5">
@@ -86,35 +91,74 @@ const strengthLabel = (value: string) => {
         :key="entry.id"
         class="group flex flex-wrap items-center gap-2 rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] px-3 py-2"
       >
-        <KeyRound :size="13" class="shrink-0 text-[var(--app-muted)]" />
+        <KeyRound :size="13" class="shrink-0 text-[var(--app-muted)]" aria-hidden="true" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-[12.5px] font-medium">{{ entry.service }}</p>
-          <p class="truncate text-[11px] text-[var(--app-muted)]">{{ entry.login || 'Brak loginu' }}</p>
+          <p class="truncate text-[11px] text-[var(--app-muted)]">
+            {{ entry.login || 'Brak loginu' }}
+          </p>
         </div>
-        <code class="mono max-w-[180px] truncate rounded-xs border border-[var(--app-line)] px-1.5 py-0.5 text-[11px] text-[var(--app-dim)]">
+        <code
+          class="mono max-w-[180px] truncate rounded-xs border border-[var(--app-line)] px-1.5 py-0.5 text-[11.5px] text-[var(--app-dim)]"
+        >
+          <span class="sr-only">{{ revealed.has(entry.id) ? 'Hasło' : 'Hasło ukryte' }}:</span>
           {{ revealed.has(entry.id) ? entry.secret : '••••••••••' }}
         </code>
         <Badge :label="strengthLabel(entry.secret)" :tone="strengthTone(entry.secret)" />
         <div class="flex items-center gap-0.5">
-          <AppButton size="sm" variant="ghost" @click="toggleReveal(entry.id)">
+          <AppButton
+            size="sm"
+            variant="ghost"
+            :aria-pressed="revealed.has(entry.id)"
+            :aria-label="`${revealed.has(entry.id) ? 'Ukryj' : 'Pokaż'} hasło ${entry.service}`"
+            @click="toggleReveal(entry.id)"
+          >
             {{ revealed.has(entry.id) ? 'Ukryj' : 'Pokaż' }}
           </AppButton>
-          <AppButton size="sm" variant="ghost" :icon="Copy" aria-label="Kopiuj hasło" @click="copy(entry.secret)" />
-          <AppButton size="sm" variant="ghost" :icon="Trash" aria-label="Usuń wpis" @click="workspace.remove('vault', entry.id)" />
+          <AppButton
+            size="sm"
+            variant="ghost"
+            :icon="Copy"
+            :aria-label="`Kopiuj hasło ${entry.service}`"
+            @click="copy(entry.secret)"
+          />
+          <AppButton
+            size="sm"
+            variant="ghost"
+            :icon="Trash"
+            :aria-label="`Usuń wpis ${entry.service}`"
+            @click="workspace.remove('vault', entry.id)"
+          />
         </div>
-        <span class="mono w-full text-[10px] text-[var(--app-muted)]">
+        <span class="mono w-full text-[11px] text-[var(--app-muted)]">
           Aktualizacja: {{ relativeTime(entry.updatedAt, settings.settings.locale) }}
         </span>
       </li>
     </ul>
 
     <div v-else class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]">
-      <EmptyState title="Sejf jest pusty" description="Przechowuj dane dostępowe do środowisk, hostingu i integracji." :icon="KeyRound" action-label="Dodaj wpis" @action="creating = true" />
+      <EmptyState
+        title="Sejf jest pusty"
+        description="Przechowuj dane dostępowe do środowisk, hostingu i integracji."
+        :icon="KeyRound"
+        action-label="Dodaj wpis"
+        @action="creating = true"
+      />
     </div>
 
-    <AppModal :open="creating" title="Nowy wpis w sejfie" description="Dane dostępowe" @close="creating = false">
+    <AppModal
+      :open="creating"
+      title="Nowy wpis w sejfie"
+      description="Dane dostępowe"
+      @close="creating = false"
+    >
       <form class="flex flex-col gap-3" @submit.prevent="createEntry">
-        <AppField v-model="form.service" label="Usługa" placeholder="np. Hosting produkcyjny" required />
+        <AppField
+          v-model="form.service"
+          label="Usługa"
+          placeholder="np. Hosting produkcyjny"
+          required
+        />
         <AppField v-model="form.login" label="Login" placeholder="deploy@docsly.app" />
         <AppField v-model="form.secret" label="Hasło / token" type="password" />
         <AppField v-model="form.notes" label="Notatki" :rows="2" />

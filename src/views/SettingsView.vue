@@ -5,7 +5,9 @@ import AppField from '@/components/ui/AppField.vue'
 import AppPanel from '@/components/ui/AppPanel.vue'
 import Badge from '@/components/ui/Badge.vue'
 import { Refresh } from '@/components/ui/icon-registry'
+import { API_URL, TOKEN_KEY } from '@/domain/collections'
 import type { ThemeMode, ViewMode } from '@/domain/models'
+import { readSession, writeSession } from '@/lib/storage'
 import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -16,8 +18,7 @@ const ui = useUiStore()
 
 const name = ref(workspace.workspace.name)
 const apiBaseUrl = ref(settings.settings.apiBaseUrl)
-const gatewayUrl = ref(settings.settings.gatewayUrl)
-const token = ref(sessionStorage.getItem('docsly.token') ?? '')
+const token = ref(readSession(TOKEN_KEY))
 const health = ref<'idle' | 'ok' | 'error'>('idle')
 
 watch(
@@ -35,7 +36,7 @@ const themes: { id: ThemeMode; label: string }[] = [
 
 const modes: { id: ViewMode; label: string; hint: string }[] = [
   { id: 'workspace', label: 'Lokalnie', hint: 'Dane w localStorage, bez sieci' },
-  { id: 'public', label: 'API', hint: 'Django + Redis przez gateway' },
+  { id: 'public', label: 'FastAPI', hint: 'SQLite przez lokalny backend FastAPI' },
 ]
 
 const stats = computed(() => [
@@ -53,9 +54,9 @@ const saveWorkspace = () => {
 }
 
 const saveConnection = () => {
-  settings.patch({ apiBaseUrl: apiBaseUrl.value.trim(), gatewayUrl: gatewayUrl.value.trim() })
-  if (token.value) sessionStorage.setItem('docsly.token', token.value)
-  else sessionStorage.removeItem('docsly.token')
+  const baseUrl = apiBaseUrl.value.trim().replace(/\/+$/, '') || API_URL
+  settings.patch({ apiBaseUrl: baseUrl, gatewayUrl: baseUrl })
+  writeSession(TOKEN_KEY, token.value.trim())
   ui.notify('Zapisano konfigurację połączenia', 'success')
 }
 
@@ -67,7 +68,7 @@ const switchMode = async (mode: ViewMode) => {
 const checkHealth = async () => {
   health.value = 'idle'
   try {
-    const response = await fetch(`${gatewayUrl.value.replace(/\/$/, '')}/health`, {
+    const response = await fetch(`${apiBaseUrl.value.replace(/\/+$/, '')}/api/health/`, {
       signal: AbortSignal.timeout(4000),
     })
     health.value = response.ok ? 'ok' : 'error'
@@ -82,13 +83,13 @@ const checkHealth = async () => {
     <AppPanel title="Przestrzeń" description="Nazwa widoczna w nawigacji">
       <div class="flex flex-wrap items-end gap-2">
         <div class="min-w-[220px] flex-1">
-          <AppField v-model="name" label="Nazwa" />
+          <AppField v-model="name" label="Nazwa" autocomplete="organization" />
         </div>
         <AppButton variant="primary" @click="saveWorkspace">Zapisz</AppButton>
       </div>
       <dl class="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--app-line)] pt-3 sm:grid-cols-6">
         <div v-for="stat in stats" :key="stat.label">
-          <dt class="text-[10px] text-[var(--app-muted)]">{{ stat.label }}</dt>
+          <dt class="text-[11px] text-[var(--app-muted)]">{{ stat.label }}</dt>
           <dd class="mono text-[13px]">{{ stat.value }}</dd>
         </div>
       </dl>
@@ -96,14 +97,14 @@ const checkHealth = async () => {
 
     <AppPanel title="Wygląd" description="Motyw i język">
       <div class="flex flex-col gap-3">
-        <div>
-          <span class="label">Motyw</span>
+        <div role="group" aria-labelledby="theme-label">
+          <span id="theme-label" class="label">Motyw</span>
           <div class="flex gap-1.5">
             <button
               v-for="theme in themes"
               :key="theme.id"
               type="button"
-              class="focus-ring rounded-sm border px-2.5 py-1 text-[12px]"
+              class="focus-ring rounded-sm border px-2.5 py-1.5 text-[12.5px]"
               :class="
                 settings.settings.theme === theme.id
                   ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
@@ -116,24 +117,32 @@ const checkHealth = async () => {
             </button>
           </div>
         </div>
-        <div>
-          <span class="label">Język i waluta</span>
+        <div role="group" aria-labelledby="locale-label">
+          <span id="locale-label" class="label">Język i waluta</span>
           <div class="flex gap-1.5">
             <button
               v-for="locale in ['pl', 'en'] as const"
               :key="locale"
               type="button"
-              class="focus-ring rounded-sm border px-2.5 py-1 text-[12px] uppercase"
+              class="focus-ring rounded-sm border px-2.5 py-1.5 text-[12.5px] uppercase"
               :class="
                 settings.settings.locale === locale
                   ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
                   : 'border-[var(--app-line-strong)] text-[var(--app-dim)]'
               "
+              :aria-pressed="settings.settings.locale === locale"
+              :aria-label="locale === 'pl' ? 'Język polski' : 'Język angielski'"
               @click="settings.patch({ locale })"
             >
               {{ locale }}
             </button>
-            <select class="field h-7 w-24" :value="settings.settings.currency" aria-label="Waluta" @change="settings.patch({ currency: ($event.target as HTMLSelectElement).value })">
+            <label class="sr-only" for="settings-currency">Waluta</label>
+            <select
+              id="settings-currency"
+              class="field h-8 w-24"
+              :value="settings.settings.currency"
+              @change="settings.patch({ currency: ($event.target as HTMLSelectElement).value })"
+            >
               <option value="PLN">PLN</option>
               <option value="EUR">EUR</option>
               <option value="USD">USD</option>
@@ -141,11 +150,11 @@ const checkHealth = async () => {
             </select>
           </div>
         </div>
-        <label class="flex items-center gap-2 text-[12px] text-[var(--app-dim)]">
+        <label class="flex items-center gap-2 text-[12.5px] text-[var(--app-dim)]">
           <input
             type="checkbox"
             :checked="settings.settings.reducedMotion"
-            class="h-3.5 w-3.5 accent-[var(--color-accent)]"
+            class="h-4 w-4 accent-[var(--color-accent)]"
             @change="settings.patch({ reducedMotion: ($event.target as HTMLInputElement).checked })"
           />
           Ogranicz animacje
@@ -170,22 +179,40 @@ const checkHealth = async () => {
             @click="switchMode(mode.id)"
           >
             <span class="block text-[12.5px]">{{ mode.label }}</span>
-            <span class="block text-[11px] text-[var(--app-muted)]">{{ mode.hint }}</span>
+            <span class="block text-[11.5px] text-[var(--app-muted)]">{{ mode.hint }}</span>
           </button>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <AppField v-model="apiBaseUrl" label="Adres API" type="url" placeholder="http://localhost:8000" />
-          <AppField v-model="gatewayUrl" label="Adres gateway" type="url" placeholder="http://localhost:8080" />
+          <AppField
+            v-model="apiBaseUrl"
+            label="Adres API"
+            type="url"
+            placeholder="http://127.0.0.1:8000"
+            inputmode="url"
+            hint="Domyślnie lokalny backend FastAPI na porcie 8000."
+          />
+          <AppField
+            v-model="token"
+            label="Token JWT"
+            type="password"
+            hint="Pusty pole = ponowne logowanie kontem dev."
+            autocomplete="off"
+          />
         </div>
-        <AppField v-model="token" label="Token JWT" type="password" hint="Pobierz z /api/auth/token/" />
 
         <div class="flex flex-wrap items-center gap-2">
           <AppButton variant="primary" @click="saveConnection">Zapisz</AppButton>
-          <AppButton :icon="Refresh" @click="checkHealth">Sprawdź gateway</AppButton>
-          <Badge v-if="health === 'ok'" label="Gateway odpowiada" tone="accent" />
+          <AppButton :icon="Refresh" @click="checkHealth">Sprawdź połączenie</AppButton>
+          <Badge v-if="health === 'ok'" label="API odpowiada" tone="accent" />
           <Badge v-else-if="health === 'error'" label="Brak odpowiedzi" tone="danger" />
-          <Badge v-if="workspace.lastSyncError" :label="workspace.lastSyncError.slice(0, 60)" tone="danger" />
+          <p
+            v-if="workspace.lastSyncError"
+            class="text-[11.5px] text-[var(--color-danger)]"
+            role="alert"
+          >
+            {{ workspace.lastSyncError.slice(0, 120) }}
+          </p>
         </div>
       </div>
     </AppPanel>

@@ -5,7 +5,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import SearchField from '@/components/ui/SearchField.vue'
 import SegmentedTabs from '@/components/ui/SegmentedTabs.vue'
 import { Activity } from '@/components/ui/icon-registry'
-import { matches, relativeTime } from '@/domain/metrics'
+import { formatLongDate, matches, relativeTime } from '@/domain/metrics'
 import type { ActivityType } from '@/domain/models'
 import { useSettingsStore } from '@/stores/settings'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -45,12 +45,10 @@ const entries = computed(() =>
 const grouped = computed(() => {
   const buckets = new Map<string, typeof entries.value>()
   for (const entry of entries.value) {
-    const key = new Date(entry.createdAt).toLocaleDateString(settings.settings.locale, {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    })
-    buckets.set(key, [...(buckets.get(key) ?? []), entry])
+    const key = formatLongDate(entry.createdAt, settings.settings.locale)
+    const bucket = buckets.get(key)
+    if (bucket) bucket.push(entry)
+    else buckets.set(key, [entry])
   }
   return [...buckets.entries()]
 })
@@ -60,22 +58,33 @@ const grouped = computed(() => {
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3 sm:p-4">
     <div class="flex flex-wrap items-center gap-2">
       <SearchField v-model="query" placeholder="Szukaj zdarzeń…" class="w-full max-w-xs" />
-      <SegmentedTabs v-model="filter" :tabs="tabs" class="min-w-0 flex-1" />
+      <SegmentedTabs v-model="filter" :tabs="tabs" class="min-w-0 flex-1" label="Typy zdarzeń" />
     </div>
 
     <div v-if="grouped.length" class="flex flex-col gap-4">
       <section v-for="[day, items] in grouped" :key="day">
-        <h2 class="mb-1.5 text-[10.5px] tracking-[0.1em] text-[var(--app-muted)] uppercase">{{ day }}</h2>
+        <h2 class="mb-1.5 text-[11px] tracking-[0.08em] text-[var(--app-muted)] uppercase">
+          {{ day }}
+        </h2>
         <ol class="relative flex flex-col gap-1.5 border-l border-[var(--app-line)] pl-3">
           <li v-for="entry in items" :key="entry.id" class="relative">
-            <span class="absolute top-2.5 -left-[17px] h-1.5 w-1.5 rounded-full bg-[var(--app-line-strong)]" aria-hidden="true" />
-            <div class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] px-3 py-2">
+            <span
+              class="absolute top-2.5 -left-[17px] h-1.5 w-1.5 rounded-full bg-[var(--app-line-strong)]"
+              aria-hidden="true"
+            />
+            <div
+              class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] px-3 py-2"
+            >
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[12.5px]">{{ entry.title }}</span>
                 <Badge :label="TYPE_LABEL[entry.type]" />
-                <span class="mono ml-auto text-[10px] text-[var(--app-muted)]">{{ relativeTime(entry.createdAt, settings.settings.locale) }}</span>
+                <span class="mono ml-auto text-[11px] text-[var(--app-muted)]">{{
+                  relativeTime(entry.createdAt, settings.settings.locale)
+                }}</span>
               </div>
-              <p v-if="entry.detail" class="mt-0.5 truncate text-[11px] text-[var(--app-muted)]">{{ entry.detail }}</p>
+              <p v-if="entry.detail" class="mt-0.5 truncate text-[11.5px] text-[var(--app-muted)]">
+                {{ entry.detail }}
+              </p>
             </div>
           </li>
         </ol>
@@ -83,7 +92,11 @@ const grouped = computed(() => {
     </div>
 
     <div v-else class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]">
-      <EmptyState title="Brak zdarzeń" description="Aktywność zapisuje się przy każdej zmianie w przestrzeni." :icon="Activity" />
+      <EmptyState
+        title="Brak zdarzeń"
+        description="Aktywność zapisuje się przy każdej zmianie w przestrzeni."
+        :icon="Activity"
+      />
     </div>
   </div>
 </template>

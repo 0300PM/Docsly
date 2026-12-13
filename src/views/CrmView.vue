@@ -43,7 +43,9 @@ const tabs = computed(() => [
 
 const contacts = computed(() =>
   workspace.data.contacts
-    .filter((contact) => matches(query.value, contact.name, contact.email, contact.organization, contact.role))
+    .filter((contact) =>
+      matches(query.value, contact.name, contact.email, contact.organization, contact.role),
+    )
     .sort((a, b) => b.value - a.value),
 )
 
@@ -54,7 +56,10 @@ const organizations = computed(() =>
 )
 
 const selectedContact = computed<Contact | null>(
-  () => workspace.data.contacts.find((contact) => contact.id === selectedContactId.value) ?? contacts.value[0] ?? null,
+  () =>
+    workspace.data.contacts.find((contact) => contact.id === selectedContactId.value) ??
+    contacts.value[0] ??
+    null,
 )
 
 const statusTone = (status: RecordStatus) =>
@@ -109,7 +114,7 @@ const createOrganization = () => {
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-3 p-3 sm:p-4">
     <div class="flex flex-wrap items-center gap-2">
       <SearchField v-model="query" placeholder="Szukaj kontaktów…" class="w-full max-w-xs" />
-      <SegmentedTabs v-model="tab" :tabs="tabs" class="min-w-0 flex-1" />
+      <SegmentedTabs v-model="tab" :tabs="tabs" class="min-w-0 flex-1" label="Widoki kontaktów" />
       <AppButton
         variant="primary"
         size="sm"
@@ -121,15 +126,24 @@ const createOrganization = () => {
     </div>
 
     <div v-if="tab === 'contacts'" class="grid gap-3 lg:grid-cols-[1fr_300px]">
-      <div class="overflow-hidden rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]">
+      <div
+        class="overflow-hidden rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]"
+      >
         <table v-if="contacts.length" class="w-full text-left text-[12.5px]">
-          <thead class="border-b border-[var(--app-line)] text-[10.5px] tracking-[0.08em] text-[var(--app-muted)] uppercase">
+          <caption class="sr-only">
+            Kontakty w przestrzeni
+          </caption>
+          <thead
+            class="border-b border-[var(--app-line)] text-[11px] tracking-[0.06em] text-[var(--app-muted)] uppercase"
+          >
             <tr>
-              <th class="px-3 py-2 font-medium">Osoba</th>
-              <th class="hidden px-3 py-2 font-medium sm:table-cell">Organizacja</th>
-              <th class="px-3 py-2 font-medium">Status</th>
-              <th class="hidden px-3 py-2 text-right font-medium md:table-cell">Wartość</th>
-              <th class="px-3 py-2" />
+              <th scope="col" class="px-3 py-2 font-medium">Osoba</th>
+              <th scope="col" class="hidden px-3 py-2 font-medium sm:table-cell">Organizacja</th>
+              <th scope="col" class="px-3 py-2 font-medium">Status</th>
+              <th scope="col" class="hidden px-3 py-2 text-right font-medium md:table-cell">
+                Wartość
+              </th>
+              <th scope="col" class="px-3 py-2"><span class="sr-only">Akcje</span></th>
             </tr>
           </thead>
           <tbody>
@@ -138,44 +152,72 @@ const createOrganization = () => {
               :key="contact.id"
               class="group cursor-pointer border-b border-[var(--app-line)] last:border-0 hover:bg-[var(--app-raised)]"
               :class="selectedContact?.id === contact.id ? 'bg-[var(--app-raised)]' : ''"
+              :aria-selected="selectedContact?.id === contact.id"
+              tabindex="0"
               @click="selectedContactId = contact.id"
+              @keydown.enter.prevent="selectedContactId = contact.id"
+              @keydown.space.prevent="selectedContactId = contact.id"
             >
               <td class="px-3 py-2">
                 <div class="flex items-center gap-2">
-                  <span class="mono grid h-6 w-6 shrink-0 place-items-center rounded-sm border border-[var(--app-line-strong)] text-[10px] text-[var(--app-dim)]">
+                  <span
+                    class="mono grid h-6 w-6 shrink-0 place-items-center rounded-sm border border-[var(--app-line-strong)] text-[11px] text-[var(--app-dim)]"
+                    aria-hidden="true"
+                  >
                     {{ initials(contact.name) }}
                   </span>
                   <div class="min-w-0">
                     <p class="truncate">{{ contact.name }}</p>
-                    <p class="truncate text-[11px] text-[var(--app-muted)]">{{ contact.email || contact.role }}</p>
+                    <p class="truncate text-[11px] text-[var(--app-muted)]">
+                      {{ contact.email || contact.role }}
+                    </p>
                   </div>
                 </div>
               </td>
-              <td class="hidden px-3 py-2 text-[var(--app-dim)] sm:table-cell">{{ contact.organization || '—' }}</td>
-              <td class="px-3 py-2">
-                <Badge :label="CONTACT_STATUS_LABEL[contact.status]" :tone="statusTone(contact.status)" />
+              <td class="hidden px-3 py-2 text-[var(--app-dim)] sm:table-cell">
+                {{ contact.organization || '—' }}
               </td>
-              <td class="mono hidden px-3 py-2 text-right md:table-cell">{{ money(contact.value, settings.settings.currency, settings.settings.locale) }}</td>
+              <td class="px-3 py-2">
+                <Badge
+                  :label="CONTACT_STATUS_LABEL[contact.status]"
+                  :tone="statusTone(contact.status)"
+                />
+              </td>
+              <td class="mono hidden px-3 py-2 text-right md:table-cell">
+                {{ money(contact.value, settings.settings.currency, settings.settings.locale) }}
+              </td>
               <td class="px-3 py-2 text-right">
                 <button
                   type="button"
-                  class="focus-ring grid h-6 w-6 place-items-center rounded-sm text-[var(--app-muted)] opacity-0 group-hover:opacity-100 hover:text-[var(--color-danger)] focus-visible:opacity-100"
+                  class="focus-ring grid h-8 w-8 place-items-center rounded-sm text-[var(--app-muted)] hover:text-[var(--color-danger)]"
                   :aria-label="`Usuń kontakt ${contact.name}`"
                   @click.stop="workspace.remove('contacts', contact.id)"
                 >
-                  <Trash :size="12" />
+                  <Trash :size="12" aria-hidden="true" />
                 </button>
               </td>
             </tr>
           </tbody>
         </table>
-        <EmptyState v-else title="Brak kontaktów" description="Dodaj osoby, z którymi pracujesz, i powiąż je z pipeline." :icon="Building2" action-label="Dodaj kontakt" @action="contactModal = true" />
+        <EmptyState
+          v-else
+          title="Brak kontaktów"
+          description="Dodaj osoby, z którymi pracujesz, i powiąż je z pipeline."
+          :icon="Building2"
+          action-label="Dodaj kontakt"
+          @action="contactModal = true"
+        />
       </div>
 
-      <aside v-if="selectedContact" class="flex flex-col gap-3 rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] p-3">
+      <aside
+        v-if="selectedContact"
+        class="flex flex-col gap-3 rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] p-3"
+      >
         <div>
           <p class="text-[13px] font-semibold">{{ selectedContact.name }}</p>
-          <p class="text-[11.5px] text-[var(--app-muted)]">{{ selectedContact.role || 'Brak stanowiska' }}</p>
+          <p class="text-[11.5px] text-[var(--app-muted)]">
+            {{ selectedContact.role || 'Brak stanowiska' }}
+          </p>
         </div>
         <dl class="flex flex-col gap-1.5 text-[11.5px]">
           <div class="flex justify-between gap-2">
@@ -199,7 +241,10 @@ const createOrganization = () => {
             <dd>{{ formatDate(selectedContact.lastContact, settings.settings.locale) }}</dd>
           </div>
         </dl>
-        <p v-if="selectedContact.notes" class="rounded-sm border border-[var(--app-line)] p-2 text-[11.5px] text-[var(--app-dim)]">
+        <p
+          v-if="selectedContact.notes"
+          class="rounded-sm border border-[var(--app-line)] p-2 text-[11.5px] text-[var(--app-dim)]"
+        >
           {{ selectedContact.notes }}
         </p>
       </aside>
@@ -215,18 +260,31 @@ const createOrganization = () => {
           <p class="text-[12.5px] font-medium">{{ organization.name }}</p>
           <button
             type="button"
-            class="focus-ring grid h-5 w-5 place-items-center rounded-sm text-[var(--app-muted)] opacity-0 group-hover:opacity-100 hover:text-[var(--color-danger)]"
+            class="focus-ring grid h-8 w-8 place-items-center rounded-sm text-[var(--app-muted)] hover:text-[var(--color-danger)]"
             :aria-label="`Usuń organizację ${organization.name}`"
             @click="workspace.remove('organizations', organization.id)"
           >
-            <Trash :size="11" />
+            <Trash :size="11" aria-hidden="true" />
           </button>
         </div>
-        <p class="text-[11.5px] text-[var(--app-muted)]">{{ organization.category || 'Brak kategorii' }} · {{ organization.size || '—' }}</p>
-        <p class="mono truncate text-[11px] text-[var(--app-dim)]">{{ organization.website || '—' }}</p>
+        <p class="text-[11.5px] text-[var(--app-muted)]">
+          {{ organization.category || 'Brak kategorii' }} · {{ organization.size || '—' }}
+        </p>
+        <p class="mono truncate text-[11px] text-[var(--app-dim)]">
+          {{ organization.website || '—' }}
+        </p>
       </article>
-      <div v-if="!organizations.length" class="sm:col-span-2 lg:col-span-3 rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]">
-        <EmptyState title="Brak organizacji" description="Grupuj kontakty według firm i zespołów." :icon="Building2" action-label="Dodaj organizację" @action="organizationModal = true" />
+      <div
+        v-if="!organizations.length"
+        class="sm:col-span-2 lg:col-span-3 rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]"
+      >
+        <EmptyState
+          title="Brak organizacji"
+          description="Grupuj kontakty według firm i zespołów."
+          :icon="Building2"
+          action-label="Dodaj organizację"
+          @action="organizationModal = true"
+        />
       </div>
     </div>
 
@@ -243,9 +301,11 @@ const createOrganization = () => {
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <span class="label">Status</span>
-            <select v-model="contactForm.status" class="field">
-              <option v-for="(label, key) in CONTACT_STATUS_LABEL" :key="key" :value="key">{{ label }}</option>
+            <label class="label" for="contact-status">Status</label>
+            <select id="contact-status" v-model="contactForm.status" class="field">
+              <option v-for="(label, key) in CONTACT_STATUS_LABEL" :key="key" :value="key">
+                {{ label }}
+              </option>
             </select>
           </div>
           <AppField v-model="contactForm.value" label="Wartość" type="number" min="0" />
@@ -265,7 +325,12 @@ const createOrganization = () => {
           <AppField v-model="organizationForm.category" label="Kategoria" placeholder="Software" />
           <AppField v-model="organizationForm.size" label="Wielkość" placeholder="11–50" />
         </div>
-        <AppField v-model="organizationForm.website" label="Strona" type="url" placeholder="https://" />
+        <AppField
+          v-model="organizationForm.website"
+          label="Strona"
+          type="url"
+          placeholder="https://"
+        />
         <div class="flex justify-end gap-2 pt-1">
           <AppButton @click="organizationModal = false">Anuluj</AppButton>
           <AppButton variant="primary" type="submit">Dodaj</AppButton>

@@ -92,38 +92,62 @@ const copyLink = async () => {
 
 <template>
   <div class="flex h-[calc(100dvh-3rem)] min-h-0">
-    <section class="flex w-full max-w-[340px] shrink-0 flex-col border-r border-[var(--app-line)] md:w-[340px]">
+    <section
+      class="flex w-full max-w-[340px] shrink-0 flex-col border-r border-[var(--app-line)] md:w-[340px]"
+    >
       <div class="flex flex-col gap-2 border-b border-[var(--app-line)] p-2.5">
         <div class="flex items-center gap-2">
           <SearchField v-model="query" placeholder="Szukaj dokumentów…" class="flex-1" />
-          <AppButton variant="primary" size="sm" :icon="Plus" aria-label="Nowy dokument" @click="creating = true" />
+          <AppButton
+            variant="primary"
+            size="sm"
+            :icon="Plus"
+            aria-label="Nowy dokument"
+            @click="creating = true"
+          />
         </div>
-        <SegmentedTabs v-model="kind" :tabs="tabs" />
+        <SegmentedTabs v-model="kind" :tabs="tabs" label="Typy dokumentów" />
       </div>
 
-      <ul class="min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label="Lista dokumentów">
+      <ul class="min-h-0 flex-1 overflow-y-auto" aria-label="Lista dokumentów">
         <li v-for="document in filtered" :key="document.id">
           <button
             type="button"
-            role="option"
-            :aria-selected="selected?.id === document.id"
+            :aria-current="selected?.id === document.id ? 'true' : undefined"
             class="focus-ring flex w-full flex-col gap-1 border-b border-[var(--app-line)] px-3 py-2 text-left"
-            :class="selected?.id === document.id ? 'bg-[var(--app-raised)]' : 'hover:bg-[var(--app-surface)]'"
+            :class="
+              selected?.id === document.id
+                ? 'bg-[var(--app-raised)]'
+                : 'hover:bg-[var(--app-surface)]'
+            "
             @click="selectedId = document.id"
           >
             <span class="flex items-center gap-1.5">
-              <FileText :size="12" class="shrink-0 text-[var(--app-muted)]" />
+              <FileText :size="12" class="shrink-0 text-[var(--app-muted)]" aria-hidden="true" />
               <span class="truncate text-[12.5px] font-medium">{{ document.name }}</span>
             </span>
             <span class="flex items-center gap-1.5">
-              <Badge :label="DOCUMENT_KIND_LABEL[document.kind] ?? document.kind" :tone="document.shared ? 'accent' : 'neutral'" />
-              <span class="mono text-[10px] text-[var(--app-muted)]">{{ bytes(document.size) }}</span>
-              <span class="mono ml-auto text-[10px] text-[var(--app-muted)]">{{ formatDateTime(document.updatedAt, settings.settings.locale) }}</span>
+              <Badge
+                :label="DOCUMENT_KIND_LABEL[document.kind] ?? document.kind"
+                :tone="document.shared ? 'accent' : 'neutral'"
+              />
+              <span class="mono text-[11px] text-[var(--app-muted)]">{{
+                bytes(document.size)
+              }}</span>
+              <span class="mono ml-auto text-[11px] text-[var(--app-muted)]">{{
+                formatDateTime(document.updatedAt, settings.settings.locale)
+              }}</span>
             </span>
           </button>
         </li>
         <li v-if="!filtered.length">
-          <EmptyState title="Brak dokumentów" description="Dokumenty, arkusze, tablice i specyfikacje w jednym miejscu." :icon="FileText" action-label="Nowy dokument" @action="creating = true" />
+          <EmptyState
+            title="Brak dokumentów"
+            description="Dokumenty, arkusze, tablice i specyfikacje w jednym miejscu."
+            :icon="FileText"
+            action-label="Nowy dokument"
+            @action="creating = true"
+          />
         </li>
       </ul>
     </section>
@@ -131,10 +155,11 @@ const copyLink = async () => {
     <section class="min-w-0 flex-1 overflow-y-auto">
       <div v-if="selected" class="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4">
         <div class="flex flex-wrap items-center gap-2">
+          <label class="sr-only" for="document-name">Nazwa dokumentu</label>
           <input
+            id="document-name"
             class="min-w-0 flex-1 border-0 bg-transparent text-[18px] font-semibold tracking-tight outline-none"
             :value="selected.name"
-            aria-label="Nazwa dokumentu"
             @input="patchSelected({ name: ($event.target as HTMLInputElement).value })"
           />
           <AppButton
@@ -146,17 +171,27 @@ const copyLink = async () => {
             {{ selected.shared ? 'Publiczny' : 'Prywatny' }}
           </AppButton>
           <AppButton size="sm" :icon="Copy" @click="copyLink">Link</AppButton>
-          <AppButton size="sm" variant="ghost" :icon="Trash" aria-label="Usuń dokument" @click="removeSelected" />
+          <AppButton
+            size="sm"
+            variant="ghost"
+            :icon="Trash"
+            aria-label="Usuń dokument"
+            @click="removeSelected"
+          />
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 text-[11px] text-[var(--app-muted)]">
+        <div class="flex flex-wrap items-center gap-3 text-[11.5px] text-[var(--app-muted)]">
           <span>Folder: {{ selected.folder }}</span>
           <span class="mono">{{ bytes(selected.size) }}</span>
-          <span>Aktualizacja: {{ formatDateTime(selected.updatedAt, settings.settings.locale) }}</span>
+          <span
+            >Aktualizacja: {{ formatDateTime(selected.updatedAt, settings.settings.locale) }}</span
+          >
         </div>
 
+        <label class="sr-only" for="document-content">Treść dokumentu</label>
         <textarea
-          class="min-h-[62vh] w-full resize-none rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] p-3 font-mono text-[12.5px] leading-relaxed outline-none focus:border-[var(--app-line-strong)]"
+          id="document-content"
+          class="min-h-[62vh] w-full resize-none rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] p-3 font-mono text-[12.5px] leading-relaxed outline-none focus-visible:border-[var(--app-focus)]"
           :value="selected.content"
           :placeholder="
             selected.kind === 'sheet'
@@ -165,30 +200,40 @@ const copyLink = async () => {
                 ? 'Backlog | W toku | Gotowe'
                 : 'Treść dokumentu…'
           "
-          aria-label="Treść dokumentu"
           @input="patchSelected({ content: ($event.target as HTMLTextAreaElement).value })"
         />
       </div>
 
       <div v-else class="p-4">
         <AppPanel title="Dokumenty" description="Wybierz dokument lub utwórz nowy">
-          <EmptyState title="Nic nie jest wybrane" description="Dokumenty wspierają udostępnianie linkiem i foldery." :icon="FileText" action-label="Nowy dokument" @action="creating = true" />
+          <EmptyState
+            title="Nic nie jest wybrane"
+            description="Dokumenty wspierają udostępnianie linkiem i foldery."
+            :icon="FileText"
+            action-label="Nowy dokument"
+            @action="creating = true"
+          />
         </AppPanel>
       </div>
     </section>
 
-    <AppModal :open="creating" title="Nowy dokument" description="Nazwa, typ i folder" @close="creating = false">
+    <AppModal
+      :open="creating"
+      title="Nowy dokument"
+      description="Nazwa, typ i folder"
+      @close="creating = false"
+    >
       <form class="flex flex-col gap-3" @submit.prevent="createDocument">
         <AppField v-model="draftName" label="Nazwa" placeholder="np. Architektura API" required />
         <AppField v-model="draftFolder" label="Folder" placeholder="Dokumenty" />
         <div>
-          <span class="label">Typ</span>
+          <span class="label" id="document-kind-label">Typ</span>
           <div class="grid grid-cols-2 gap-1.5">
             <button
               v-for="item in ['doc', 'sheet', 'board', 'spec'] as DocumentKind[]"
               :key="item"
               type="button"
-              class="focus-ring rounded-sm border px-2 py-1.5 text-[12px]"
+              class="focus-ring rounded-sm border px-2 py-2 text-[12.5px]"
               :class="
                 draftKind === item
                   ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
