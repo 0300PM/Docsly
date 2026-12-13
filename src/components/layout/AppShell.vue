@@ -1,78 +1,60 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { NAV_ITEMS } from '@/router/navigation'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUiStore } from '@/stores/ui'
-import { useWorkspaceStore } from '@/stores/workspace'
+import { activeElement, focusableIn, restoreFocus } from '@/lib/a11y'
 
 const ui = useUiStore()
-const workspace = useWorkspaceStore()
-const router = useRouter()
-const route = useRoute()
+const overlay = ref<HTMLElement | null>(null)
+let previous: HTMLElement | null = null
+let media: MediaQueryList | null = null
 
-let sequence = ''
-let lastKeyAt = 0
-let listener: AbortController | null = null
+const isDesktop = () => media?.matches ?? true
 
 const onKeydown = (event: KeyboardEvent) => {
-  const target = event.target as HTMLElement | null
-  const typing = target?.closest('input, textarea, select, [contenteditable="true"]')
-
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault()
-    ui.commandOpen = !ui.commandOpen
-    return
-  }
-
-  if (typing || event.metaKey || event.ctrlKey || event.altKey) return
-
-  const key = event.key.toLowerCase()
-
-  if (key === 'g') {
-    sequence = 'g'
-    lastKeyAt = Date.now()
-    return
-  }
-
-  if (sequence === 'g' && Date.now() - lastKeyAt < 900) {
-    sequence = ''
-    const item = NAV_ITEMS.find((entry) => entry.shortcut === `g ${key}`)
-    if (item) {
-      event.preventDefault()
-      router.push(item.path)
-    }
-    return
-  }
-
-  sequence = ''
-
-  if (route.name === 'dashboard' && key === 'n') {
-    event.preventDefault()
-    workspace.createNote()
-    router.push('/notatki')
-  }
+  if (event.key === 'Escape' && !isDesktop()) ui.sidebarOpen = false
 }
 
-const sidebarVisible = computed(() => ui.sidebarOpen)
+const onViewportChange = () => {
+  if (isDesktop()) ui.sidebarOpen = false
+}
+
+watch(
+  () => ui.sidebarOpen,
+  (open) => {
+    if (!open) return
+    previous = activeElement()
+    requestAnimationFrame(() => {
+      if (overlay.value) focusableIn(overlay.value)[0]?.focus()
+    })
+  },
+)
 
 onMounted(() => {
-  listener = new AbortController()
-  window.addEventListener('keydown', onKeydown, { signal: listener.signal })
-  void workspace.hydrate()
+  media = matchMedia('(min-width: 1024px)')
+  window.addEventListener('keydown', onKeydown)
+  media.addEventListener('change', onViewportChange)
 })
 
 onBeforeUnmount(() => {
-  listener?.abort()
+  window.removeEventListener('keydown', onKeydown)
+  media?.removeEventListener('change', onViewportChange)
+  restoreFocus(previous)
 })
+
+const close = () => {
+  ui.sidebarOpen = false
+  restoreFocus(previous)
+}
 </script>
 
 <template>
   <div class="flex min-h-dvh bg-[var(--app-bg)]">
     <div
-      v-if="sidebarVisible"
+      v-if="ui.sidebarOpen"
+      ref="overlay"
       class="fixed inset-0 z-35 bg-black/60 backdrop-blur-sm lg:hidden"
       aria-hidden="true"
-      @click="ui.sidebarOpen = false"
+      @click="close"
     />
     <slot />
   </div>

@@ -10,7 +10,14 @@ withDefaults(
     disabled?: boolean
     block?: boolean
   }>(),
-  { variant: 'secondary', size: 'md', type: 'button', disabled: false, block: false },
+  {
+    variant: 'secondary',
+    size: 'md',
+    type: 'button',
+    disabled: false,
+    block: false,
+    icon: undefined,
+  },
 )
 </script>
 

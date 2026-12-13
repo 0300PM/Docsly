@@ -3,7 +3,7 @@ import type { Component } from 'vue'
 
 withDefaults(
   defineProps<{ title: string; description?: string; icon?: Component; actionLabel?: string }>(),
-  { description: '', actionLabel: '' },
+  { description: '', actionLabel: '', icon: undefined },
 )
 const emit = defineEmits<{ action: [] }>()
 </script>
@@ -18,7 +18,9 @@ const emit = defineEmits<{ action: [] }>()
     </div>
     <div>
       <p class="text-[13px] font-medium text-[var(--app-ink)]">{{ title }}</p>
-      <p v-if="description" class="mx-auto mt-1 max-w-sm text-[12px] text-[var(--app-muted)]">{{ description }}</p>
+      <p v-if="description" class="mx-auto mt-1 max-w-sm text-[12px] text-[var(--app-muted)]">
+        {{ description }}
+      </p>
     </div>
     <button
       v-if="actionLabel"

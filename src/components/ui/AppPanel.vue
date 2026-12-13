@@ -11,14 +11,18 @@ withDefaults(
 </script>
 
 <template>
-  <section class="flex flex-col overflow-hidden rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]">
+  <section
+    class="flex flex-col overflow-hidden rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]"
+  >
     <header
       class="flex items-start justify-between gap-3 border-b border-[var(--app-line)]"
       :class="dense ? 'px-3 py-2' : 'px-4 py-3'"
     >
       <div class="min-w-0">
         <h2 class="text-[13px] font-semibold tracking-tight text-[var(--app-ink)]">{{ title }}</h2>
-        <p v-if="description" class="mt-0.5 text-[11.5px] text-[var(--app-muted)]">{{ description }}</p>
+        <p v-if="description" class="mt-0.5 text-[11.5px] text-[var(--app-muted)]">
+          {{ description }}
+        </p>
       </div>
       <div v-if="actions || $slots.actions" class="flex shrink-0 items-center gap-1.5">
         <slot name="actions" />

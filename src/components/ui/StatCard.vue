@@ -1,6 +1,11 @@
 <script setup lang="ts">
 withDefaults(
-  defineProps<{ label: string; value: string | number; delta?: string; tone?: 'neutral' | 'accent' | 'danger' }>(),
+  defineProps<{
+    label: string
+    value: string | number
+    delta?: string
+    tone?: 'neutral' | 'accent' | 'danger'
+  }>(),
   { delta: '', tone: 'neutral' },
 )
 </script>
