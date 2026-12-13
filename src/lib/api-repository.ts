@@ -1,34 +1,19 @@
+import { COLLECTIONS, withSlashTrimmed } from '@/domain/collections'
 import { emptyData } from '@/domain/models'
 import type { CollectionKey, Workspace, WorkspaceData } from '@/domain/models'
+import { ensureToken } from './auth'
 import type { Repository } from './repository'
 
 interface ApiConfig {
   baseUrl: string
-  token: string
 }
-
-const COLLECTIONS: CollectionKey[] = [
-  'notes',
-  'documents',
-  'threads',
-  'messages',
-  'snippets',
-  'contacts',
-  'organizations',
-  'pipeline',
-  'tasks',
-  'transactions',
-  'vault',
-  'inbox',
-  'activity',
-]
 
 const ENDPOINTS: Record<CollectionKey, string> = {
   notes: '/api/notes/',
   documents: '/api/documents/',
   threads: '/api/chat/threads/',
   messages: '/api/chat/messages/',
-  snippets: '/api/sandbox/snippets/',
+  snippets: '/api/chat/snippets/',
   contacts: '/api/crm/contacts/',
   organizations: '/api/crm/organizations/',
   pipeline: '/api/crm/pipeline/',
@@ -44,109 +29,157 @@ interface Paginated<T> {
   count?: number
 }
 
+interface SyncSnapshot {
+  known: Set<string>
+  items: Map<string, string>
+}
+
 const unwrap = <T>(payload: T[] | Paginated<T>): T[] =>
   Array.isArray(payload) ? payload : (payload.results ?? [])
 
-const normaliseCollection = <K extends CollectionKey>(key: K, items: unknown[]): WorkspaceData[K] => {
-  if (key === 'documents') {
-    return items.map((item) => {
-      const record = item as Record<string, unknown>
-      return { ...record, size: Number(record.size ?? 0), shared: Boolean(record.shared) }
-    }) as WorkspaceData[K]
-  }
-  return items as WorkspaceData[K]
+const toRecord = (item: unknown) => item as Record<string, unknown>
+
+const normaliseItem = (key: CollectionKey, item: unknown): Record<string, unknown> => {
+  const record = toRecord(item)
+  if (key === 'documents')
+    return { ...record, size: Number(record.size ?? 0), shared: Boolean(record.shared) }
+  if (key === 'messages') return { ...record, threadId: String(record.threadId ?? '') }
+  return record
 }
 
-const toPayload = <K extends CollectionKey>(key: K, items: unknown[]): unknown[] => {
-  if (key === 'documents') {
-    return items.map((item) => {
-      const { ...record } = item as Record<string, unknown>
-      return record
-    })
-  }
-  return items
+const normaliseCollection = <K extends CollectionKey>(key: K, items: unknown[]): WorkspaceData[K] =>
+  items.map((item) => normaliseItem(key, item)) as unknown as WorkspaceData[K]
+
+const fingerprint = (value: unknown): string => JSON.stringify(value)
+
+const throwResponseError = async (response: Response): Promise<never> => {
+  const detail = await response.text().catch(() => '')
+  throw new Error(`API ${response.status}: ${detail.slice(0, 200) || response.statusText}`)
 }
 
 export const createApiRepository = (config: ApiConfig): Repository => {
-  const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-    const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}${path}`, {
+  const base = withSlashTrimmed(config.baseUrl)
+  const snapshots = new Map<CollectionKey, SyncSnapshot>()
+  const inflight = new Map<CollectionKey, Promise<void>>()
+  const pending = new Map<CollectionKey, unknown[]>()
+  let disposed = false
+
+  const send = async (path: string, init: RequestInit, retry: boolean): Promise<Response> => {
+    const token = await ensureToken(base, !retry)
+    const response = await fetch(`${base}${path}`, {
       ...init,
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${config.token}`,
+        authorization: `Bearer ${token}`,
         ...(init.headers ?? {}),
       },
     })
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '')
-      throw new Error(`API ${response.status}: ${detail.slice(0, 200) || response.statusText}`)
-    }
+    if (response.status === 401 && retry) return send(path, init, false)
+    return response
+  }
+
+  const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+    const response = await send(path, init, true)
+    if (!response.ok) await throwResponseError(response)
     if (response.status === 204) return undefined as T
     return (await response.json()) as T
   }
 
-  const replace = async (key: CollectionKey, items: unknown[]): Promise<void> => {
+  const push = async (key: CollectionKey, items: unknown[]): Promise<void> => {
     const endpoint = ENDPOINTS[key]
-    const existing = unwrap(await request<unknown[] | Paginated<unknown>>(endpoint))
-    const keep = new Set(items.map((item) => (item as { id: string }).id))
-    const payloads = toPayload(key, items)
-    await Promise.all(
-      payloads.map((item) => {
-        const record = item as { id: string }
-        const method = existing.some((current) => (current as { id: string }).id === record.id)
-          ? 'PATCH'
-          : 'POST'
-        return request(`${endpoint}${method === 'PATCH' ? `${record.id}/` : ''}`, {
-          method,
-          body: JSON.stringify(record),
-        })
-      }),
-    )
-    await Promise.all(
-      existing
-        .filter((current) => !keep.has((current as { id: string }).id))
-        .map((current) => request(`${endpoint}${(current as { id: string }).id}/`, { method: 'DELETE' })),
-    )
+    const snapshot = snapshots.get(key)
+    const next: SyncSnapshot = { known: new Set(), items: new Map() }
+    const writes: Promise<unknown>[] = []
+
+    for (const item of items) {
+      const record = item as { id: string }
+      const body = fingerprint(normaliseItem(key, item))
+      next.known.add(record.id)
+      next.items.set(record.id, body)
+      if (snapshot?.items.get(record.id) === body) continue
+      const exists = snapshot?.known.has(record.id) ?? false
+      writes.push(
+        request(`${endpoint}${exists ? `${record.id}/` : ''}`, {
+          method: exists ? 'PATCH' : 'POST',
+          body,
+        }),
+      )
+    }
+
+    for (const id of snapshot?.known ?? []) {
+      if (next.known.has(id)) continue
+      writes.push(request(`${endpoint}${id}/`, { method: 'DELETE' }))
+    }
+
+    await Promise.all(writes)
+    snapshots.set(key, next)
+  }
+
+  const flush = async (key: CollectionKey): Promise<void> => {
+    if (disposed) return
+    const running = inflight.get(key)
+    if (running) {
+      await running
+      return
+    }
+    const items = pending.get(key)
+    if (!items) return
+    pending.delete(key)
+    const task = push(key, items)
+      .catch((error: unknown) => {
+        pending.set(key, items)
+        throw error
+      })
+      .finally(() => inflight.delete(key))
+    inflight.set(key, task)
+    await task
+  }
+
+  const loadCollection = async <K extends CollectionKey>(key: K) => {
+    const payload = await request<unknown[] | Paginated<unknown>>(ENDPOINTS[key])
+    const items = normaliseCollection(key, unwrap(payload))
+    snapshots.set(key, {
+      known: new Set(items.map((item) => (item as { id: string }).id)),
+      items: new Map(
+        items.map((item) => [(item as { id: string }).id, fingerprint(normaliseItem(key, item))]),
+      ),
+    })
+    return items
   }
 
   return {
     mode: 'api',
 
     async loadWorkspace() {
-      const payload = await request<Workspace & { id: string }>('/api/workspace/')
-      return payload
+      return request<Workspace>('/api/workspace/')
+    },
+
+    async renameWorkspace(name: string) {
+      return request<Workspace>('/api/workspace/', {
+        method: 'PATCH',
+        body: JSON.stringify({ name }),
+      })
     },
 
     async loadData() {
       const data = emptyData()
       const entries = await Promise.all(
-        COLLECTIONS.map(async (key) => {
-          const payload = await request<unknown[] | Paginated<unknown>>(ENDPOINTS[key])
-          return [key, normaliseCollection(key, unwrap(payload))] as const
-        }),
+        COLLECTIONS.map(async (key) => [key, await loadCollection(key)] as const),
       )
-      for (const [key, items] of entries) {
-        ;(data[key] as unknown[]) = items
-      }
+      for (const [key, items] of entries) (data[key] as unknown[]) = items
       return data
     },
 
     async save(collection: CollectionKey, items: unknown[]) {
-      await replace(collection, items)
+      pending.set(collection, items)
+      await flush(collection)
     },
 
     async *streamChat(threadId: string, prompt: string, signal: AbortSignal) {
-      const response = await fetch(
-        `${config.baseUrl.replace(/\/$/, '')}/api/chat/threads/${threadId}/stream/`,
-        {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: `Bearer ${config.token}`,
-          },
-          body: JSON.stringify({ prompt }),
-          signal,
-        },
+      const response = await send(
+        `/api/chat/threads/${threadId}/stream/`,
+        { method: 'POST', body: JSON.stringify({ prompt }), signal },
+        true,
       )
       if (!response.ok || !response.body) {
         throw new Error(`Strumień czatu niedostępny (${response.status})`)
@@ -165,6 +198,11 @@ export const createApiRepository = (config: ApiConfig): Repository => {
         method: 'POST',
         body: JSON.stringify({ language, source }),
       })
+    },
+
+    dispose() {
+      disposed = true
+      pending.clear()
     },
   }
 }

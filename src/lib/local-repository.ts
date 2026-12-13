@@ -1,25 +1,11 @@
+import { COLLECTIONS } from '@/domain/collections'
 import { emptyData, id, now } from '@/domain/models'
 import type { CollectionKey, Workspace, WorkspaceData } from '@/domain/models'
 import type { Repository } from './repository'
+import { createDebouncer, readStored, removeStored, writeStored } from './storage'
 
 const DATA_KEY = 'docsly.data'
 const WORKSPACE_KEY = 'docsly.workspace'
-
-const COLLECTIONS: CollectionKey[] = [
-  'notes',
-  'documents',
-  'threads',
-  'messages',
-  'snippets',
-  'contacts',
-  'organizations',
-  'pipeline',
-  'tasks',
-  'transactions',
-  'vault',
-  'inbox',
-  'activity',
-]
 
 const DEMO_ANSWER = (prompt: string): string =>
   [
@@ -28,41 +14,22 @@ const DEMO_ANSWER = (prompt: string): string =>
     'Aby uzyskać odpowiedź z modelu, ustaw tryb API i uruchom backend Django.',
   ].join('\n\n')
 
-const readJson = <T>(key: string): T | null => {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? (JSON.parse(raw) as T) : null
-  } catch {
-    return null
-  }
-}
+const createWorkspace = (): Workspace => ({
+  id: id(),
+  name: 'Moja przestrzeń',
+  slug: 'moja-przestrzen',
+  plan: 'free',
+  createdAt: now(),
+})
 
-const ensureWorkspace = (): Workspace => {
-  const stored = readJson<Workspace>(WORKSPACE_KEY)
-  if (stored) return stored
-  const workspace: Workspace = {
-    id: id(),
-    name: 'Moja przestrzeń',
-    slug: 'moja-przestrzen',
-    plan: 'free',
-    createdAt: now(),
-  }
-  localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace))
-  return workspace
-}
-
-const ensureData = (): WorkspaceData => {
-  const stored = readJson<WorkspaceData>(DATA_KEY)
-  if (!stored) return emptyData()
-  const base = emptyData()
+const normaliseData = (stored: Partial<WorkspaceData> | null): WorkspaceData => {
+  const data = emptyData()
+  if (!stored) return data
   for (const key of COLLECTIONS) {
-    if (!Array.isArray(stored[key])) (stored[key] as unknown[]) = base[key]
+    const value = stored[key]
+    if (Array.isArray(value)) (data[key] as unknown[]) = value
   }
-  return stored
-}
-
-const writeData = (data: WorkspaceData) => {
-  localStorage.setItem(DATA_KEY, JSON.stringify(data))
+  return data
 }
 
 const localScript = (
@@ -82,32 +49,37 @@ const localScript = (
   }
 }
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 export const createLocalRepository = (): Repository => {
-  ensureWorkspace()
-  ensureData()
+  let data = normaliseData(readStored<Partial<WorkspaceData> | null>(DATA_KEY, null))
+  const workspace = readStored<Workspace | null>(WORKSPACE_KEY, null) ?? createWorkspace()
+  writeStored(WORKSPACE_KEY, workspace)
+
+  const writes = createDebouncer(240)
+  const persist = () => writeStored(DATA_KEY, data)
 
   return {
     mode: 'local',
 
     async loadWorkspace() {
-      return ensureWorkspace()
+      return workspace
     },
 
     async loadData() {
-      return ensureData()
+      return data
     },
 
     async save(collection: CollectionKey, items: unknown[]) {
-      const data = ensureData()
-      ;(data[collection] as unknown[]) = items
-      writeData(data)
+      data = { ...data, [collection]: items } as WorkspaceData
+      writes.schedule(collection, persist)
     },
 
     async *streamChat(_threadId: string, prompt: string, signal: AbortSignal) {
       const answer = DEMO_ANSWER(prompt)
       for (const word of answer.split(' ')) {
         if (signal.aborted) return
-        await new Promise((resolve) => setTimeout(resolve, 18))
+        await wait(18)
         yield `${word} `
       }
     },
@@ -115,10 +87,18 @@ export const createLocalRepository = (): Repository => {
     async runCode(language: string, source: string) {
       return localScript(language, source)
     },
+
+    flush() {
+      writes.flush('all', persist)
+    },
   }
 }
 
+export const saveLocalWorkspace = (workspace: Workspace): void => {
+  writeStored(WORKSPACE_KEY, workspace)
+}
+
 export const clearLocalData = (): void => {
-  localStorage.removeItem(DATA_KEY)
-  localStorage.removeItem(WORKSPACE_KEY)
+  removeStored(DATA_KEY)
+  removeStored(WORKSPACE_KEY)
 }

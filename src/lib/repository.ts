@@ -21,6 +21,7 @@ import type {
 export interface Repository {
   readonly mode: 'local' | 'api'
   loadWorkspace(): Promise<Workspace>
+  renameWorkspace?(name: string): Promise<Workspace>
   loadData(): Promise<WorkspaceData>
   save(collection: CollectionKey, items: unknown[]): Promise<void>
   streamChat(threadId: string, prompt: string, signal: AbortSignal): AsyncIterable<string>
@@ -28,6 +29,8 @@ export interface Repository {
     language: string,
     source: string,
   ): Promise<{ output: string; failed: boolean; durationMs: number }>
+  flush?(): void
+  dispose?(): void
 }
 
 export type EntityMap = {

@@ -18,4 +18,5 @@ export const userMessage = (error: unknown): string => {
   return 'Nieoczekiwany błąd. Spróbuj ponownie.'
 }
 
-const sanitise = (message: string): string => message.replace(SECRET_PATTERN, '$1=***').slice(0, 300)
+const sanitise = (message: string): string =>
+  message.replace(SECRET_PATTERN, '$1=***').slice(0, 300)
