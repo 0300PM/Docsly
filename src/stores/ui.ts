@@ -1,39 +1,65 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
+
+export type ToastTone = 'neutral' | 'success' | 'error'
 
 export interface Toast {
   id: string
   message: string
-  tone: 'neutral' | 'success' | 'error'
+  tone: ToastTone
 }
+
+const MAX_TOASTS = 4
+const TOAST_LIFETIME = 5000
 
 export const useUiStore = defineStore('ui', () => {
   const commandOpen = ref(false)
   const paletteQuery = ref('')
   const sidebarOpen = ref(false)
   const toasts = ref<Toast[]>([])
-
-  const notify = (message: string, tone: Toast['tone'] = 'neutral') => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-    toasts.value = [...toasts.value, { id, message, tone }].slice(-4)
-    setTimeout(() => {
-      toasts.value = toasts.value.filter((toast) => toast.id !== id)
-    }, 3600)
-  }
+  const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
   const dismiss = (id: string) => {
+    const timer = timers.get(id)
+    if (timer) clearTimeout(timer)
+    timers.delete(id)
     toasts.value = toasts.value.filter((toast) => toast.id !== id)
   }
 
-  const hasToasts = computed(() => toasts.value.length > 0)
+  const notify = (message: string, tone: ToastTone = 'neutral') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const next = [...toasts.value, { id, message, tone }]
+    for (const stale of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) dismiss(stale.id)
+    toasts.value = next.slice(-MAX_TOASTS)
+    timers.set(
+      id,
+      setTimeout(() => dismiss(id), TOAST_LIFETIME),
+    )
+  }
+
+  const openCommand = () => {
+    commandOpen.value = true
+  }
+
+  const closeCommand = () => {
+    commandOpen.value = false
+    paletteQuery.value = ''
+  }
+
+  const toggleCommand = () => {
+    if (commandOpen.value) closeCommand()
+    else openCommand()
+  }
 
   return {
     commandOpen,
     paletteQuery,
     sidebarOpen,
     toasts,
-    hasToasts,
     notify,
     dismiss,
+    openCommand,
+    closeCommand,
+    toggleCommand,
   }
 })

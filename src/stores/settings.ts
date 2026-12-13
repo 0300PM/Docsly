@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { API_URL } from '@/domain/collections'
 import type { Settings, ThemeMode } from '@/domain/models'
+import { readStored, writeStored } from '@/lib/storage'
 
 const STORAGE_KEY = 'docsly.settings'
 
@@ -9,41 +11,40 @@ const defaults = (): Settings => ({
   locale: 'pl',
   currency: 'PLN',
   viewMode: 'workspace',
-  apiBaseUrl: 'http://localhost:8000',
-  gatewayUrl: 'http://localhost:8080',
+  apiBaseUrl: API_URL,
+  gatewayUrl: API_URL,
   reducedMotion: false,
 })
 
-const read = (): Settings => {
-  if (typeof localStorage === 'undefined') return defaults()
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? { ...defaults(), ...(JSON.parse(raw) as Partial<Settings>) } : defaults()
-  } catch {
-    return defaults()
-  }
+const darkQuery = (): MediaQueryList | null =>
+  typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
+
+const systemPrefersDark = (): boolean => darkQuery()?.matches ?? false
+
+const applyDocumentTheme = (theme: 'dark' | 'light', reducedMotion: boolean): void => {
+  const root = document.documentElement
+  root.classList.toggle('light', theme === 'light')
+  root.classList.toggle('dark', theme === 'dark')
+  root.classList.toggle('reduce-motion', reducedMotion)
+  root.style.colorScheme = theme
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', theme === 'dark' ? '#0a0a0a' : '#fafafa')
 }
 
-const systemPrefersDark = (): boolean =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
-
 export const useSettingsStore = defineStore('settings', () => {
-  const settings = ref<Settings>(read())
+  const settings = ref<Settings>({
+    ...defaults(),
+    ...readStored<Partial<Settings>>(STORAGE_KEY, {}),
+  })
+  const prefersDark = ref(systemPrefersDark())
 
-  const resolvedTheme = computed<'dark' | 'light'>(() =>
-    settings.value.theme === 'system' ? (systemPrefersDark() ? 'dark' : 'light') : settings.value.theme,
-  )
+  const resolvedTheme = computed<'dark' | 'light'>(() => {
+    if (settings.value.theme !== 'system') return settings.value.theme
+    return prefersDark.value ? 'dark' : 'light'
+  })
 
-  const applyTheme = () => {
-    const root = document.documentElement
-    root.classList.toggle('light', resolvedTheme.value === 'light')
-    root.classList.toggle('dark', resolvedTheme.value === 'dark')
-    root.classList.toggle('reduce-motion', settings.value.reducedMotion)
-    root.style.colorScheme = resolvedTheme.value
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', resolvedTheme.value === 'dark' ? '#0a0a0a' : '#fafafa')
-  }
+  const applyTheme = () => applyDocumentTheme(resolvedTheme.value, settings.value.reducedMotion)
 
   const setTheme = (theme: ThemeMode) => {
     settings.value = { ...settings.value, theme }
@@ -60,17 +61,16 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(
     settings,
     (value) => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+      writeStored(STORAGE_KEY, value)
       applyTheme()
     },
-    { deep: true },
+    { deep: true, flush: 'sync' },
   )
 
-  if (typeof matchMedia === 'function') {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      if (settings.value.theme === 'system') applyTheme()
-    })
-  }
+  darkQuery()?.addEventListener('change', (event) => {
+    prefersDark.value = event.matches
+    if (settings.value.theme === 'system') applyTheme()
+  })
 
   applyTheme()
 
