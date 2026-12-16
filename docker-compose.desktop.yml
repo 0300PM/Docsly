@@ -1,0 +1,24 @@
+services:
+  desktop:
+    build:
+      context: .
+      dockerfile: Dockerfile.desktop
+    environment:
+      DOCSLY_DATABASE_PATH: /data/docsly.db
+      DOCSLY_SECRET_KEY: ${DOCSLY_SECRET_KEY:-dev-insecure-key-change-me}
+      DOCSLY_BOOTSTRAP_EMAIL: ${DOCSLY_BOOTSTRAP_EMAIL:-dev@docsly.local}
+      DOCSLY_BOOTSTRAP_PASSWORD: ${DOCSLY_BOOTSTRAP_PASSWORD:-docsly-dev}
+      DOCSLY_ASSISTANT_PROVIDER: ${DOCSLY_ASSISTANT_PROVIDER:-gemma}
+      DOCSLY_ASSISTANT_PROVIDER_URL: ${DOCSLY_ASSISTANT_PROVIDER_URL:-http://host.docker.internal:9379/v1/chat/completions}
+      DOCSLY_ASSISTANT_MODEL: ${DOCSLY_ASSISTANT_MODEL:-google/gemma-4-12b-it}
+      DOCSLY_ASSISTANT_API_KEY: ${DOCSLY_ASSISTANT_API_KEY:-}
+    ports:
+      - '6080:6080'
+    volumes:
+      - docsly-desktop-data:/data
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    shm_size: '1gb'
+
+volumes:
+  docsly-desktop-data:
