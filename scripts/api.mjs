@@ -3,19 +3,18 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
-const venv = resolve(root, 'backend/.venv')
-const interpreters = [resolve(venv, 'Scripts/python.exe'), resolve(venv, 'bin/python')]
-const python = interpreters.find((candidate) => existsSync(candidate))
+const profile = process.env.DOCSLY_API_PROFILE === 'debug' ? 'debug' : 'release'
+const binary = resolve(root, 'server/target', profile, 'docsly-api')
+const candidates = process.platform === 'win32' ? [`${binary}.exe`] : [binary, `${binary}.exe`]
+const executable = candidates.find((candidate) => existsSync(candidate))
 
-if (!python) {
-  console.error('Brak środowiska Pythona. Uruchom najpierw: npm run api:install')
+if (!executable) {
+  console.error(`Brak serwera API (profil ${profile}). Uruchom najpierw: npm run api:build`)
   process.exit(1)
 }
 
-const child = spawn(
-  python,
-  ['-m', 'uvicorn', 'main:app', '--app-dir', 'backend', '--host', '127.0.0.1', '--port', '8000'],
-  { cwd: root, stdio: 'inherit' },
-)
-
+const child = spawn(executable, [], { cwd: root, stdio: 'inherit', env: { ...process.env } })
 child.on('exit', (code) => process.exit(code ?? 0))
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => child.kill(signal))
+}
