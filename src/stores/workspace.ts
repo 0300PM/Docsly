@@ -5,6 +5,7 @@ import { emptyData, id, now } from '@/domain/models'
 import type {
   ActivityEntry,
   ActivityType,
+  AssistantStatus,
   ChatMessage,
   CollectionKey,
   Note,
@@ -132,6 +133,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     if (rename) void rename.call(repository.value, name)
   }
 
+  const loadAssistantStatus = async (): Promise<AssistantStatus | null> => {
+    const load = repository.value.loadAssistantStatus
+    if (!load) return null
+    try {
+      return await load.call(repository.value)
+    } catch {
+      return null
+    }
+  }
+
   const streamChat = async (
     threadId: string,
     prompt: string,
@@ -224,6 +235,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     repository,
     hydrate,
     renameWorkspace,
+    loadAssistantStatus,
     add,
     update,
     remove,
