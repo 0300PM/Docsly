@@ -170,6 +170,12 @@ export interface Settings {
   reducedMotion: boolean
 }
 
+export interface AssistantStatus {
+  provider: string
+  model: string
+  configured: boolean
+}
+
 export interface WorkspaceData {
   notes: Note[]
   documents: DocumentFile[]
