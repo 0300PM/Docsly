@@ -4,7 +4,7 @@
 
 ```
 ┌────────────────────────────┐        ┌───────────────────────────┐
-│ Vue 3 + Tauri (frontend)   │        │ Uvicorn :8000 (FastAPI)   │
+│ Vue 3 + Tauri (frontend)   │        │ axum :8000 (Rust)         │
 │  - widoki modułów          │  HTTP  │   ├─ REST /api/…          │
 │  - Pinia store'y           │───────▶│   ├─ SSE /chat/…/stream/  │
 │  - adapter lokalny/API     │  WS    │   ├─ WS /ws/presence/     │
@@ -33,7 +33,7 @@ src/
 Dwa adaptery:
 
 - `createLocalRepository()` — `localStorage`, odpowiedzi demonstracyjne, brak sieci;
-- `createApiRepository()` — REST + SSE do FastAPI, JWT w nagłówku, token pobierany i odświeżany
+- `createApiRepository()` — REST + SSE do serwera axum, JWT w nagłówku, token pobierany i odświeżany
   automatycznie przez `src/lib/auth.ts` (jedno logowanie kontem startowym).
 
 Store `workspace` wybiera adapter na podstawie `settings.viewMode` i debounce'uje zapisy
@@ -50,48 +50,51 @@ Store `workspace` wybiera adapter na podstawie `settings.viewMode` i debounce'uj
 ## Backend
 
 ```
-backend/
-├─ main.py        create_app: CORS, GZip, rate limit, auth, WebSockety, bootstrap
-├─ config.py      Settings (pydantic-settings, prefiks DOCSLY_), URL bazy, originy, klucz sejfu
-├─ db.py          engine SQLite (WAL, foreign_keys, busy_timeout), sesje, reset dla testów
-├─ models.py      modele SQLAlchemy 2 (Mapped), OwnedMixin, typy UTCDateTime i JSONList
-├─ schemas.py     modele Pydantic z aliasami camelCase, patche cząstkowe, kontrakty żądań
-├─ crud.py        Collection: jeden opis kolekcji + list/create/update/fetch/delete
-├─ security.py    bcrypt, JWT, current_user, WebSocket token, Fernet dla sejfu
-├─ domain.py      slugify
-├─ routers/
-│  ├─ workspace.py  przestrzeń, snapshot, dokument publiczny, 10 kolekcji, health
-│  ├─ chat.py       wątki, wiadomości, snippety, strumień SSE
-│  └─ sandbox.py    proxy do Piston, lista języków i wersji runtime
-└─ tests/         testy API na SQLite w pamięci
+server/
+├─ Cargo.toml        axum, tokio, sqlx (SQLite), jsonwebtoken, reqwest, chacha20poly1305
+├─ src/main.rs       start procesu, logi (tracing)
+├─ src/lib.rs        router, CORS, kompresja, bootstrap konta i przestrzeni, graceful shutdown
+├─ src/config.rs    Config z DOCSLY_*, schemat bazy (CREATE TABLE IF NOT EXISTS), pula SQLite WAL
+├─ src/state.rs      AppState (pula, konfiguracja, klient HTTP), autoryzacja nagłówka, limit żądań
+├─ src/auth.rs       JWT HS256 (wydanie i walidacja)
+├─ src/crypto.rs     bcrypt dla haseł, ChaCha20-Poly1305 dla sekretów sejfu
+├─ src/collections.rs opis 13 kolekcji: kolumny, typy, walidacja, sortowanie, limit, pole sekretu
+├─ src/assistant.rs  dostawcy modelu (gemma, gemini, openai, custom) i tryb demonstracyjny
+├─ src/llm.rs        strumień SSE z OpenAI-compatible endpointu
+├─ src/time.rs       znaczniki czasu w UTC
+└─ src/routes/       auth, collections, workspace, chat, sandbox, sockets, system, static_files
 ```
 
-- Jeden proces ASGI (Uvicorn) obsługuje REST, SSE i WebSockety — nie ma osobnego gatewaya
-  ani Redisa, bo aplikacja jest desktopowa i pracuje dla jednego użytkownika.
-- Baza to plik SQLite w trybie WAL: równoległe odczyty nie blokują zapisu, a `busy_timeout`
-  usuwa błędy „database is locked” przy zapisie z kilku żądań.
-- Każda kolekcja jest opisana jednym `Collection` (schemat, model, pole sekretu, limit, sortowanie)
-  i rejestrowana przez `register()`; trasy `GET/POST/GET/PATCH/DELETE` powstają z tego opisu,
-  więc 13 kolekcji nie powiela tego samego kodu.
-- Schematy Pydantic mają generator aliasów camelCase, więc frontend dostaje dokładnie ten sam
-  JSON co wcześniej; `PATCH` przyjmuje osobny schemat cząstkowy, żeby zmiana jednego pola nie
-  nadpisywała reszty.
+- Jeden proces axum obsługuje REST, SSE i WebSockety — nie ma osobnego gatewaya ani Redisa.
+  Ten sam proces serwuje też zbudowany frontend, gdy ustawione jest `DOCSLY_STATIC_DIR`
+  (tak działa obraz Dockera).
+- Baza to plik SQLite w trybie WAL (`journal_mode=WAL`, `busy_timeout=5s`, `foreign_keys=ON`),
+  tworzony przy pierwszym starcie razem z kontem startowym i przestrzenią.
+- Każda kolekcja jest opisana jednym `Spec` (tabela, pola, typy, walidacja, sortowanie, limit)
+  i wystawiona pod `/api/collections/{kolekcja}/`; 13 kolekcji nie powiela tego samego kodu,
+  a trasy specjalne (snapshot, udostępnianie dokumentu, zmiana etapu pipeline) siedzą obok.
+- JSON jest w camelCase, bo nazwy pól w `Spec` są camelCase, a kolumny w snake_case —
+  konwersja dzieje się w jednym miejscu.
 - Każde zapytanie jest filtrowane po `workspace_id` zalogowanego użytkownika; rekord spoza
   przestrzeni zwraca `404`.
-- Sejf: pole `secret` jest szyfrowane Fernet przed zapisem i odszyfrowywane przy odczycie.
-- Czat: `POST /api/chat/threads/{id}/stream/` zwraca `text/plain` ze strumieniem. Dostawca
+- Sejf: pole `secret` jest szyfrowane ChaCha20-Poly1305 (klucz wyprowadzony z
+  `DOCSLY_VAULT_SECRET` albo `DOCSLY_SECRET_KEY`) i odszyfrowywane przy odczycie.
+- Czat: `POST /api/chat/threads/{id}/stream/` zwraca strumień SSE (`chunk` + `done`). Dostawca
   modelu jest wybierany przez `DOCSLY_ASSISTANT_PROVIDER` (`gemma` = lokalny serwer LiteRT-LM,
   `gemini` = Google AI Studio, `openai`, `custom`), a `GET /api/chat/config/` mówi, czy model
-  jest skonfigurowany. Bez klucza odpowiedź jest demonstracyjna, a wiadomości użytkownika
-  i asystenta i tak trafiają do bazy.
+  jest skonfigurowany. Bez dostawcy odpowiedź jest demonstracyjna, a wiadomości i tak trafiają
+  do bazy.
 - WebSocket: `ws/presence/` (obecność, ping/pong) i `ws/threads/{id}/`, autoryzacja przez
   token w query string, bo przeglądarka nie ustawi nagłówka `Authorization`.
-- Limit żądań: middleware w aplikacji (`RateLimitMiddleware`), okno 60 s, bez zewnętrznego proxy.
+- Limit żądań: warstwa w aplikacji (600 żądań na minutę na adres), bez zewnętrznego proxy.
 
-## Gateway
+## Docker
 
-Gateway nie istnieje — jego rolę przejęła aplikacja FastAPI: CORS, kompresja GZip, limit żądań,
-`/api/health/` i obsługa WebSocketów w tym samym procesie.
+- `Dockerfile` — trzy etapy: build frontendu (Node), build serwera (Rust), obraz końcowy
+  `debian-slim` z binarką i plikami z `dist/`. Healthcheck pyta `/api/health/`.
+- `docker-compose.yml` — API + Piston (sandbox kodu), dane w wolumenie `docsly-data`.
+- `Dockerfile.desktop` + `docker-compose.desktop.yml` — aplikacja desktopowa Tauri zbudowana
+  w obrazie i uruchomiona na wirtualnym ekranie (Xvfb + noVNC), dostępna pod `http://localhost:6080`.
 
 ## Desktop i mobile
 

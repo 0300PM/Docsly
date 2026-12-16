@@ -21,6 +21,9 @@ fn api_candidates() -> Vec<std::path::PathBuf> {
         candidates.push(directory.join("resources").join(API_BINARY));
         candidates.push(directory.join("..").join("Resources").join(API_BINARY));
     }
+    if let Ok(path) = std::env::var("DOCSLY_API_BINARY") {
+        candidates.insert(0, std::path::PathBuf::from(path));
+    }
     candidates
 }
 

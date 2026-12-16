@@ -2,6 +2,8 @@
 set -eu
 
 export DISPLAY=:99
+export DOCSLY_API_BINARY="${DOCSLY_API_BINARY:-/usr/local/bin/docsly-api}"
+
 Xvfb :99 -screen 0 1440x900x24 &
 sleep 1
 openbox &

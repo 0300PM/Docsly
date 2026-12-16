@@ -2,7 +2,7 @@
 
 Przestrzeń pracy dla programistów i zespołów biurowych. Notatki, dokumenty, asystent, sandbox kodu,
 kontakty, pipeline, zadania, finanse, sejf, skrzynka i historia aktywności w jednym, minimalnym
-interfejsie — lokalnie w przeglądarce albo przez lokalny backend FastAPI z bazą SQLite.
+interfejsie — lokalnie w przeglądarce albo przez lokalny serwer Rust (axum) z bazą SQLite.
 
 - Dokumentacja polska: ten plik
 - English documentation: [docs/README.en.md](docs/README.en.md)
@@ -14,14 +14,15 @@ interfejsie — lokalnie w przeglądarce albo przez lokalny backend FastAPI z ba
 | ---------------- | ------------------------------------------------------------ |
 | Frontend         | Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS 4, Vite 7 |
 | Desktop          | Tauri 2 (Windows, macOS, Linux)                              |
-| Backend          | FastAPI, SQLAlchemy 2, Pydantic 2, Uvicorn (ASGI)            |
-| Dane             | SQLite w trybie WAL, plik `backend/var/docsly.db`            |
+| Backend          | Rust 1.90, axum 0.8, tokio, sqlx 0.8 (SQLite)                |
+| Dane             | SQLite w trybie WAL, plik `var/docsly.db`                    |
 | Uwierzytelnianie | JWT (HS256) + bcrypt, jeden lokalny użytkownik startowy      |
+| Sejf             | ChaCha20-Poly1305 (klucz z `DOCSLY_VAULT_SECRET`)            |
 | Sandbox          | Piston (uruchamianie kodu w izolowanym kontenerze)           |
-| Orkiestracja     | Docker Compose (opcjonalnie, API + Piston)                   |
+| Orkiestracja     | Docker Compose (API + Piston, opcjonalnie desktop)           |
 
-Cały backend to jedna aplikacja ASGI: REST, SSE i WebSockety obsługuje ten sam proces, więc nie ma
-już osobnego gatewaya ani Redisa.
+Cały backend to jeden proces: REST, SSE i WebSockety obsługuje ten sam serwer axum, więc nie ma
+osobnego gatewaya ani Redisa. Serwer potrafi też serwować zbudowany frontend (`DOCSLY_STATIC_DIR`).
 
 ## Szybki start
 
@@ -35,27 +36,25 @@ npm run dev
 Aplikacja działa wtedy w trybie lokalnym: dane trzyma `localStorage`, asystent odpowiada
 demonstracyjnie, a sandbox nie uruchamia kodu poza przeglądarką.
 
-### Backend FastAPI
+### Serwer Rust (axum)
 
 ```bash
-npm run api:install   # tworzy backend/.venv i instaluje zależności
-npm run api           # uvicorn main:app na http://127.0.0.1:8000
+npm run api:build     # cargo build --release serwera
+npm run api           # http://127.0.0.1:8000
 ```
 
 Ręcznie, bez skryptów npm:
 
 ```bash
-python -m venv backend/.venv
-backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
-backend/.venv/Scripts/python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+cargo run --release --manifest-path server/Cargo.toml
 ```
 
-Przy pierwszym starcie powstaje baza `backend/var/docsly.db` i konto startowe
+Przy pierwszym starcie powstaje baza `var/docsly.db` i konto startowe
 `dev@docsly.local` / `docsly-dev`. Frontend loguje się nim automatycznie — w Ustawieniach wystarczy
 przełączyć **Źródło danych → FastAPI**.
 
 - API: `http://127.0.0.1:8000/api/`
-- zdrowie: `GET /api/health/` → `{"status":"ok","database":"up","version":"2.0.0"}`
+- zdrowie: `GET /api/health/` → `{"status":"ok","database":"up","version":"3.0.0"}`
 - token: `POST /api/auth/token/` z `{"email":"dev@docsly.local","password":"docsly-dev"}`
 - WebSocket: `ws://127.0.0.1:8000/ws/presence/?token=<JWT>`
 
@@ -143,7 +142,7 @@ Każda kolekcja ma ten sam kontrakt: `GET /api/<kolekcja>/`, `POST /api/<kolekcj
 | `/api/crm/pipeline/{id}/stage/`  | zmiana etapu i prawdopodobieństwa        |
 | `/api/tasks/`                    | zadania                                  |
 | `/api/finance/transactions/`     | transakcje                               |
-| `/api/vault/`                    | wpisy sejfu (sekret szyfrowany Fernet)   |
+| `/api/vault/`                    | wpisy sejfu (sekret szyfrowany AEAD)     |
 | `/api/inbox/`                    | skrzynka                                 |
 | `/api/activity/`                 | dziennik aktywności                      |
 | `/api/chat/threads/`             | rozmowy asystenta                        |
@@ -172,18 +171,26 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-backend/.venv/Scripts/python -m pytest backend/tests -q
+cargo test --manifest-path server/Cargo.toml   # 20 testów backendu
+```
+
+Docker:
+
+```bash
+docker compose up --build          # API + frontend + Piston na http://127.0.0.1:8000
+docker compose -f docker-compose.desktop.yml up --build   # aplikacja desktopowa w przeglądarce: http://127.0.0.1:6080
 ```
 
 ## Zmienne środowiskowe
 
-Prefiks `DOCSLY_`; wartości można trzymać w `backend/.env` (wzór: `backend/.env.example`).
+Prefiks `DOCSLY_`; wartości można trzymać w `.env` (wzór: `.env.example`).
 
 | Zmienna                         | Opis                                                    |
 | ------------------------------- | ------------------------------------------------------- |
 | `DOCSLY_SECRET_KEY`             | klucz JWT (min. 32 bajty na produkcji)                  |
-| `DOCSLY_DATABASE_PATH`          | ścieżka pliku SQLite, domyślnie `backend/var/docsly.db` |
-| `DOCSLY_VAULT_SECRET`           | klucz Fernet sejfu (pusty = wyprowadzony z sekretu)     |
+| `DOCSLY_DATABASE_PATH`          | ścieżka pliku SQLite, domyślnie `var/docsly.db`         |
+| `DOCSLY_VAULT_SECRET`           | klucz szyfrowania sejfu (pusty = z `SECRET_KEY`)        |
+| `DOCSLY_STATIC_DIR`             | katalog zbudowanego frontendu do serwowania (opcjonalny) |
 | `DOCSLY_BOOTSTRAP_EMAIL`        | konto startowe (domyślnie `dev@docsly.local`)           |
 | `DOCSLY_BOOTSTRAP_PASSWORD`     | hasło konta startowego                                  |
 | `DOCSLY_ASSISTANT_PROVIDER`     | `gemma`, `gemini`, `openai` lub `custom` (domyślnie `gemma`) |
@@ -197,7 +204,7 @@ Prefiks `DOCSLY_`; wartości można trzymać w `backend/.env` (wzór: `backend/.
 ## Bezpieczeństwo
 
 - JWT (HS256) dla REST i WebSocket (`?token=`), bcrypt dla haseł, brak sesji serwerowych.
-- Sejf szyfrowany Fernet po stronie backendu, klucz wyłącznie w środowisku procesu.
+- Sejf szyfrowany AEAD (ChaCha20-Poly1305) po stronie serwera, klucz wyłącznie w środowisku procesu.
 - Każde zapytanie jest ograniczone do przestrzeni zalogowanego użytkownika.
 - CSP w Tauri ogranicza źródła skryptów, stylów i połączeń do `127.0.0.1:8000`.
 - Sandbox uruchamia kod w kontenerze Piston z limitami czasu i pamięci.
