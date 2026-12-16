@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { Bot, Plus, Send, Stop, Trash } from '@/components/ui/icon-registry'
+import { ASSISTANT_MODEL } from '@/domain/collections'
 import { formatDateTime, relativeTime } from '@/domain/metrics'
-import type { ChatMessage } from '@/domain/models'
+import type { AssistantStatus, ChatMessage } from '@/domain/models'
 import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -16,6 +17,7 @@ const ui = useUiStore()
 const prompt = ref('')
 const activeThreadId = ref<string | null>(null)
 const streaming = ref(false)
+const assistant = ref<AssistantStatus | null>(null)
 const scroller = ref<HTMLElement | null>(null)
 const promptId = useId()
 let controller: AbortController | null = null
@@ -38,7 +40,7 @@ const messages = computed<ChatMessage[]>(() => {
 })
 
 const createThread = () => {
-  const thread = workspace.add('threads', { title: 'Nowa rozmowa', model: 'docsly-assistant' })
+  const thread = workspace.add('threads', { title: 'Nowa rozmowa', model: ASSISTANT_MODEL })
   activeThreadId.value = thread.id
 }
 
@@ -84,6 +86,19 @@ const stop = () => {
 }
 
 const labelFor = (message: ChatMessage) => (message.role === 'user' ? 'Ty' : 'Asystent')
+
+const statusLine = computed(() => {
+  if (workspace.repository.mode !== 'api') return 'Tryb lokalny · odpowiedź demonstracyjna'
+  if (!assistant.value) return 'Tryb API · sprawdzanie modelu…'
+  const { provider, model, configured } = assistant.value
+  return configured
+    ? `Tryb API · ${provider} · ${model}`
+    : `Tryb API · ${provider} · brak klucza API, odpowiedzi demonstracyjne`
+})
+
+onMounted(async () => {
+  assistant.value = await workspace.loadAssistantStatus()
+})
 
 onBeforeUnmount(() => controller?.abort())
 </script>
@@ -182,11 +197,7 @@ onBeforeUnmount(() => controller?.abort())
           </AppButton>
         </div>
         <p class="mx-auto mt-1.5 max-w-3xl text-[11px] text-[var(--app-muted)]">
-          {{
-            workspace.repository.mode === 'api'
-              ? 'Tryb API · strumień SSE z Django'
-              : 'Tryb lokalny · odpowiedź demonstracyjna'
-          }}
+          {{ statusLine }}
         </p>
       </form>
     </section>

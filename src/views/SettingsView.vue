@@ -162,7 +162,7 @@ const checkHealth = async () => {
       </div>
     </AppPanel>
 
-    <AppPanel title="Źródło danych" description="Lokalnie lub przez backend Django">
+    <AppPanel title="Źródło danych" description="Lokalnie lub przez backend FastAPI">
       <div class="flex flex-col gap-3">
         <div class="grid gap-1.5 sm:grid-cols-2">
           <button
