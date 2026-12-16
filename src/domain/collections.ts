@@ -1,5 +1,13 @@
 import type { CollectionKey } from '@/domain/models'
 
+export const ASSISTANT_MODEL = 'google/gemma-4-12b-it'
+
+const apiUrl = import.meta.env.VITE_API_URL?.trim() ?? ''
+const apiCredentials = {
+  email: import.meta.env.VITE_API_EMAIL?.trim() || 'dev@docsly.local',
+  password: import.meta.env.VITE_API_PASSWORD?.trim() || 'docsly-dev',
+}
+
 export const COLLECTIONS: readonly CollectionKey[] = [
   'notes',
   'documents',
@@ -17,8 +25,8 @@ export const COLLECTIONS: readonly CollectionKey[] = [
 ]
 
 export const TOKEN_KEY = 'docsly.token'
-export const API_URL = 'http://127.0.0.1:8000'
-export const API_CREDENTIALS = { email: 'dev@docsly.local', password: 'docsly-dev' }
+export const API_URL = apiUrl.replace(/\/+$/, '') || 'http://127.0.0.1:8000'
+export const API_CREDENTIALS = apiCredentials
 
 export const withSlashTrimmed = (value: string): string => value.replace(/\/+$/, '')
 
