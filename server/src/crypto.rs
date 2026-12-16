@@ -73,6 +73,7 @@ mod tests {
             sandbox_enabled: false,
             allowed_origins: Vec::new(),
             access_token_ttl_minutes: 60,
+            static_dir: None,
         }
     }
 
