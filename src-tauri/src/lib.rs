@@ -47,7 +47,8 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 let state = window.state::<ApiProcess>();
-                if let Some(mut child) = state.0.lock().expect("api state").take() {
+                let child = state.0.lock().expect("api state").take();
+                if let Some(mut child) = child {
                     let _ = child.kill();
                 }
             }
