@@ -1,7 +1,6 @@
 use std::convert::Infallible;
 
 use axum::extract::{Path, State};
-use axum::http::HeaderMap;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::IntoResponse;
 use axum::Json;
@@ -22,9 +21,8 @@ struct StreamState {
     finished: bool,
 }
 
-pub async fn config(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<AssistantConfig>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+pub async fn config(State(state): State<AppState>, headers: axum::http::HeaderMap) -> ApiResult<Json<AssistantConfig>> {
+        let user = user_from_request(&state, &headers).await?;
     workspace_for(&state, &user).await?;
     let provider = assistant::resolve(&state.config);
     Ok(Json(AssistantConfig {
@@ -36,12 +34,11 @@ pub async fn config(State(state): State<AppState>, headers: HeaderMap) -> ApiRes
 
 pub async fn stream(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
     Path(thread_id): Path<String>,
     Json(body): Json<PromptRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let prompt = body.prompt.trim().to_string();
     if prompt.is_empty() {
@@ -114,9 +111,8 @@ pub async fn stream(
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
-pub async fn list_snippets(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Vec<Row>>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+pub async fn list_snippets(State(state): State<AppState>, headers: axum::http::HeaderMap) -> ApiResult<Json<Vec<Row>>> {
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let spec = collections::spec("snippets").unwrap();
     Ok(Json(collections::list(&state, &spec, &workspace.id).await?))
@@ -124,11 +120,10 @@ pub async fn list_snippets(State(state): State<AppState>, headers: HeaderMap) ->
 
 pub async fn create_snippet(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
     Json(body): Json<Map<String, Value>>,
 ) -> ApiResult<Json<Row>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let spec = collections::spec("snippets").unwrap();
     Ok(Json(collections::create(&state, &spec, &workspace.id, &body).await?))
@@ -136,11 +131,10 @@ pub async fn create_snippet(
 
 pub async fn delete_snippet(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<axum::http::StatusCode> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let spec = collections::spec("snippets").unwrap();
     collections::remove(&state, &spec, &workspace.id, &id).await?;
