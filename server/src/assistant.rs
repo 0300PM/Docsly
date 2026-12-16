@@ -38,7 +38,11 @@ pub fn is_local(url: &str) -> bool {
 
 impl Provider {
     pub fn new(id: &str, url: &str, api_key: &str, model: &str) -> Self {
-        let id = if PROVIDER_IDS.contains(&id) { id } else { "custom" };
+        let id = if PROVIDER_IDS.contains(&id) {
+            id
+        } else {
+            "custom"
+        };
         let resolved_url = if url.is_empty() {
             default_url(id).to_string()
         } else {
@@ -49,7 +53,8 @@ impl Provider {
         } else {
             model.to_string()
         };
-        let configured = !resolved_url.is_empty() && (is_local(&resolved_url) || !api_key.is_empty());
+        let configured =
+            !resolved_url.is_empty() && (is_local(&resolved_url) || !api_key.is_empty());
         Self {
             id: id.to_string(),
             model: resolved_model,
@@ -91,8 +96,19 @@ pub fn build(id: &str, url: &str, api_key: &str, model: &str) -> Provider {
 
 pub fn messages(history: &[(String, String)]) -> Vec<serde_json::Value> {
     let mut payload = vec![serde_json::json!({ "role": "system", "content": SYSTEM_PROMPT })];
-    for (role, content) in history.iter().rev().take(20).collect::<Vec<_>>().into_iter().rev() {
-        let role = if role == "assistant" { "assistant" } else { "user" };
+    for (role, content) in history
+        .iter()
+        .rev()
+        .take(20)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+    {
+        let role = if role == "assistant" {
+            "assistant"
+        } else {
+            "user"
+        };
         payload.push(serde_json::json!({ "role": role, "content": content }));
     }
     payload

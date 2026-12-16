@@ -60,9 +60,17 @@ impl Config {
             assistant_api_key: read("ASSISTANT_API_KEY").unwrap_or_default(),
             assistant_model: read("ASSISTANT_MODEL").unwrap_or_default(),
             piston_url: read("PISTON_URL").unwrap_or_else(|| DEFAULT_PISTON_URL.into()),
-            sandbox_enabled: read("SANDBOX_ENABLED").map(|v| v != "false").unwrap_or(true),
+            sandbox_enabled: read("SANDBOX_ENABLED")
+                .map(|v| v != "false")
+                .unwrap_or(true),
             allowed_origins: read("ALLOWED_ORIGINS")
-                .map(|value| value.split(',').map(str::trim).map(str::to_string).collect())
+                .map(|value| {
+                    value
+                        .split(',')
+                        .map(str::trim)
+                        .map(str::to_string)
+                        .collect()
+                })
                 .unwrap_or_else(|| DEFAULT_ORIGINS.iter().map(|o| o.to_string()).collect()),
             access_token_ttl_minutes: read("ACCESS_TOKEN_TTL_MINUTES")
                 .and_then(|value| value.parse().ok())

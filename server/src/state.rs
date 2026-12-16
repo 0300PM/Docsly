@@ -40,7 +40,10 @@ impl AppState {
     }
 }
 
-pub async fn user_from_request(state: &AppState, headers: &axum::http::HeaderMap) -> ApiResult<User> {
+pub async fn user_from_request(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+) -> ApiResult<User> {
     let header = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -60,7 +63,8 @@ pub async fn user_from_token(state: &AppState, token: &str) -> ApiResult<User> {
             .bind(&claims.sub)
             .fetch_optional(&state.pool)
             .await?;
-    let (id, email, name, role) = row.ok_or_else(|| ApiError::unauthorized("Konto nie istnieje."))?;
+    let (id, email, name, role) =
+        row.ok_or_else(|| ApiError::unauthorized("Konto nie istnieje."))?;
     Ok(User {
         id,
         email,
@@ -110,7 +114,10 @@ pub async fn rate_limit(State(state): State<AppState>, request: Request, next: N
         .unwrap_or_else(|| "local".into());
     let now = crate::time::now_epoch() as u64;
     let allowed = {
-        let mut buckets = state.buckets.lock().unwrap_or_else(|error| error.into_inner());
+        let mut buckets = state
+            .buckets
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let entry = buckets.entry(key).or_insert((now, 0));
         if now.saturating_sub(entry.0) > 60 {
             *entry = (now, 0);

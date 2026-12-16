@@ -61,7 +61,10 @@ async fn bootstrap(state: &AppState) -> Result<(), sqlx::Error> {
 pub fn app(state: AppState) -> Router {
     let origins = state.config.allowed_origins.clone();
     let cors = if origins.iter().any(|origin| origin == "*") {
-        CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any)
+        CorsLayer::new()
+            .allow_origin(Any)
+            .allow_methods(Any)
+            .allow_headers(Any)
     } else {
         CorsLayer::new()
             .allow_origin(
@@ -78,13 +81,25 @@ pub fn app(state: AppState) -> Router {
         .route("/api/health/", get(routes::system::health))
         .route("/api/auth/token/", post(routes::auth::token))
         .route("/api/auth/me/", get(routes::auth::me))
-        .route("/api/workspace/", get(routes::workspace::read).patch(routes::workspace::rename))
+        .route(
+            "/api/workspace/",
+            get(routes::workspace::read).patch(routes::workspace::rename),
+        )
         .route("/api/workspace/snapshot/", get(routes::workspace::snapshot))
-        .route("/api/public/documents/{id}/", get(routes::workspace::public_document))
+        .route(
+            "/api/public/documents/{id}/",
+            get(routes::workspace::public_document),
+        )
         .route("/api/chat/config/", get(routes::chat::config))
         .route("/api/chat/threads/{id}/stream/", post(routes::chat::stream))
-        .route("/api/chat/snippets/", get(routes::chat::list_snippets).post(routes::chat::create_snippet))
-        .route("/api/chat/snippets/{id}/", delete(routes::chat::delete_snippet))
+        .route(
+            "/api/chat/snippets/",
+            get(routes::chat::list_snippets).post(routes::chat::create_snippet),
+        )
+        .route(
+            "/api/chat/snippets/{id}/",
+            delete(routes::chat::delete_snippet),
+        )
         .route("/api/sandbox/run/", post(routes::sandbox::run))
         .route("/api/sandbox/config/", get(routes::sandbox::config))
         .route(
@@ -122,9 +137,12 @@ pub async fn serve(config: Config) -> anyhow_free::Result<()> {
     let state = build_state(config).await?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("Docsly API {API_VERSION} na http://{addr}");
-    axum::serve(listener, app(state).into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(
+        listener,
+        app(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 

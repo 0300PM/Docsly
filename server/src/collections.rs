@@ -34,7 +34,13 @@ pub struct Spec {
     pub has_stamps: bool,
 }
 
-const fn field(name: &'static str, column: &'static str, kind: Kind, required: bool, max: usize) -> Field {
+const fn field(
+    name: &'static str,
+    column: &'static str,
+    kind: Kind,
+    required: bool,
+    max: usize,
+) -> Field {
     Field {
         name,
         column,
@@ -345,18 +351,26 @@ pub fn decode_row(spec: &Spec, raw: &sqlx::sqlite::SqliteRow) -> ApiResult<Row> 
     let mut row = Row::new();
     row.insert("id".into(), Value::String(text_at(raw, "id")));
     if spec.has_stamps {
-        row.insert("createdAt".into(), Value::String(text_at(raw, "created_at")));
-        row.insert("updatedAt".into(), Value::String(text_at(raw, "updated_at")));
+        row.insert(
+            "createdAt".into(),
+            Value::String(text_at(raw, "created_at")),
+        );
+        row.insert(
+            "updatedAt".into(),
+            Value::String(text_at(raw, "updated_at")),
+        );
     }
     for field in spec.fields {
-        let value = if raw.try_get_raw(field.column).map(|v| v.is_null()).unwrap_or(true) {
+        let value = if raw
+            .try_get_raw(field.column)
+            .map(|v| v.is_null())
+            .unwrap_or(true)
+        {
             Value::Null
         } else {
             match field.kind {
                 Kind::Text => Value::String(text_at(raw, field.column)),
-                Kind::Bool => Value::Bool(
-                    raw.try_get::<i64, _>(field.column).unwrap_or(0) != 0,
-                ),
+                Kind::Bool => Value::Bool(raw.try_get::<i64, _>(field.column).unwrap_or(0) != 0),
                 Kind::Money => {
                     let number = raw.try_get::<f64, _>(field.column).unwrap_or(0.0);
                     Value::from(number)
@@ -383,10 +397,18 @@ fn parse_text(field: &Field, value: &Value) -> ApiResult<String> {
         Value::Number(number) => number.to_string(),
         Value::Bool(flag) => flag.to_string(),
         Value::Null => String::new(),
-        _ => return Err(ApiError::invalid(format!("Pole {} musi być tekstem.", field.name))),
+        _ => {
+            return Err(ApiError::invalid(format!(
+                "Pole {} musi być tekstem.",
+                field.name
+            )))
+        }
     };
     if field.required && text.trim().is_empty() {
-        return Err(ApiError::invalid(format!("Pole {} jest wymagane.", field.name)));
+        return Err(ApiError::invalid(format!(
+            "Pole {} jest wymagane.",
+            field.name
+        )));
     }
     if field.max != usize::MAX && text.chars().count() > field.max {
         return Err(ApiError::invalid(format!(
@@ -397,7 +419,11 @@ fn parse_text(field: &Field, value: &Value) -> ApiResult<String> {
     Ok(text)
 }
 
-pub fn sanitise(spec: &Spec, config: &crate::config::Config, input: &Map<String, Value>) -> ApiResult<Vec<(String, Value)>> {
+pub fn sanitise(
+    spec: &Spec,
+    config: &crate::config::Config,
+    input: &Map<String, Value>,
+) -> ApiResult<Vec<(String, Value)>> {
     let mut columns = Vec::new();
     for field in spec.fields {
         let Some(value) = input.get(field.name) else {
@@ -406,7 +432,10 @@ pub fn sanitise(spec: &Spec, config: &crate::config::Config, input: &Map<String,
         let stored = match field.kind {
             Kind::Text => {
                 let text = parse_text(field, value)?;
-                if field.name.ends_with("At") || field.name.ends_with("Date") || field.name == "date" {
+                if field.name.ends_with("At")
+                    || field.name.ends_with("Date")
+                    || field.name == "date"
+                {
                     Value::String(time::normalise(&text))
                 } else {
                     Value::String(text)
@@ -430,9 +459,16 @@ pub fn sanitise(spec: &Spec, config: &crate::config::Config, input: &Map<String,
             Kind::Tags => {
                 let list = match value {
                     Value::Array(items) => Value::Array(
-                        items.iter().map(|item| Value::String(item.as_str().unwrap_or_default().to_string())).collect(),
+                        items
+                            .iter()
+                            .map(|item| {
+                                Value::String(item.as_str().unwrap_or_default().to_string())
+                            })
+                            .collect(),
                     ),
-                    Value::String(text) => serde_json::from_str(text).unwrap_or_else(|_| Value::Array(Vec::new())),
+                    Value::String(text) => {
+                        serde_json::from_str(text).unwrap_or_else(|_| Value::Array(Vec::new()))
+                    }
                     _ => Value::Array(Vec::new()),
                 };
                 Value::String(list.to_string())
@@ -441,7 +477,8 @@ pub fn sanitise(spec: &Spec, config: &crate::config::Config, input: &Map<String,
         columns.push((field.column.to_string(), stored));
     }
     if let Some(secret) = spec.secret {
-        if let Some((_, Value::String(plain))) = columns.iter().find(|(column, _)| column == secret) {
+        if let Some((_, Value::String(plain))) = columns.iter().find(|(column, _)| column == secret)
+        {
             let encrypted = Value::String(crate::crypto::encrypt(config, plain.as_str()));
             if let Some(entry) = columns.iter_mut().find(|(column, _)| column == secret) {
                 entry.1 = encrypted;
@@ -460,7 +497,10 @@ pub fn reveal(spec: &Spec, config: &crate::config::Config, row: &mut Row) {
             .map(|field| field.name)
             .unwrap_or(secret);
         if let Some(Value::String(stored)) = row.get(key) {
-            row.insert(key.to_string(), Value::String(crate::crypto::decrypt(config, stored)));
+            row.insert(
+                key.to_string(),
+                Value::String(crate::crypto::decrypt(config, stored)),
+            );
         }
     }
 }
@@ -500,7 +540,9 @@ pub async fn fetch(state: &AppState, spec: &Spec, workspace_id: &str, id: &str) 
         .bind(id)
         .fetch_all(&state.pool)
         .await?;
-    let raw = rows.first().ok_or_else(|| ApiError::not_found("Nie znaleziono zasobu."))?;
+    let raw = rows
+        .first()
+        .ok_or_else(|| ApiError::not_found("Nie znaleziono zasobu."))?;
     let mut row = decode_row(spec, raw)?;
     reveal(spec, &state.config, &mut row);
     Ok(row)
@@ -534,7 +576,11 @@ pub async fn create(
     for (_, value) in &columns {
         query = bind(query, value);
     }
-    query.bind(stamp.clone()).bind(stamp).execute(&state.pool).await?;
+    query
+        .bind(stamp.clone())
+        .bind(stamp)
+        .execute(&state.pool)
+        .await?;
     fetch(state, spec, workspace_id, &id).await
 }
 
@@ -573,11 +619,14 @@ pub async fn update(
 
 pub async fn remove(state: &AppState, spec: &Spec, workspace_id: &str, id: &str) -> ApiResult<()> {
     fetch(state, spec, workspace_id, id).await?;
-    sqlx::query(&format!("DELETE FROM {} WHERE id = ? AND workspace_id = ?", spec.table))
-        .bind(id)
-        .bind(workspace_id)
-        .execute(&state.pool)
-        .await?;
+    sqlx::query(&format!(
+        "DELETE FROM {} WHERE id = ? AND workspace_id = ?",
+        spec.table
+    ))
+    .bind(id)
+    .bind(workspace_id)
+    .execute(&state.pool)
+    .await?;
     Ok(())
 }
 
