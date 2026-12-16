@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from models import Base, WorkspaceRecord
-from security import CurrentUser, decrypt_secret, encrypt_secret
+from security import decrypt_secret, encrypt_secret
 
 
 class Collection:

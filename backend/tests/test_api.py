@@ -4,21 +4,24 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import sessionmaker
 
+import config
 import db
 import main
 from models import Base, VaultEntryRecord
 
 
 @pytest.fixture()
-def client(tmp_path):
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("DOCSLY_ASSISTANT_PROVIDER", "custom")
+    config.get_settings.cache_clear()
     engine = db.build_engine(f"sqlite+pysqlite:///{tmp_path / 'test.db'}")
     Base.metadata.create_all(engine)
     db.reset_engine(engine)
     with TestClient(main.app) as test_client:
         yield test_client
     engine.dispose()
+    config.get_settings.cache_clear()
 
 
 def auth(client: TestClient) -> dict[str, str]:
@@ -156,3 +159,20 @@ def test_pipeline_stage_move(client: TestClient) -> None:
     )
     assert moved.json()["stage"] == "won"
     assert moved.json()["value"] == 12000.0
+
+
+def test_assistant_config_reports_provider(client: TestClient) -> None:
+    headers = auth(client)
+    config = client.get("/api/chat/config/", headers=headers).json()
+    assert config["provider"] in {"gemma", "gemini", "openai", "custom"}
+    assert isinstance(config["configured"], bool)
+
+
+def test_blank_prompt_is_rejected(client: TestClient) -> None:
+    headers = auth(client)
+    thread = client.post("/api/chat/threads/", headers=headers, json=thread_payload()).json()
+    response = client.post(
+        f"/api/chat/threads/{thread['id']}/stream/", headers=headers, json={"prompt": "   "}
+    )
+    assert response.status_code == 422
+    assert client.get("/api/chat/messages/", headers=headers).json() == []

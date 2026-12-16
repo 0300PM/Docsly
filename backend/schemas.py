@@ -7,7 +7,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 from pydantic.alias_generators import to_camel
-from pydantic_core import core_schema
 
 Priority = Annotated[str, Field(pattern="^(low|medium|high|critical)$")]
 TaskStatus = Annotated[str, Field(pattern="^(pending|in-progress|completed|cancelled)$")]
@@ -181,6 +180,12 @@ class Snippet(Entity):
 
 class ChatPrompt(CamelModel):
     prompt: str = Field(min_length=1, max_length=8000)
+
+
+class AssistantConfig(CamelModel):
+    provider: str
+    model: str
+    configured: bool
 
 
 class RunRequest(CamelModel):

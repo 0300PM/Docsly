@@ -25,9 +25,10 @@ class Settings(BaseSettings):
         "http://localhost:5173,http://127.0.0.1:5173"
     )
     vault_secret: str = ""
+    assistant_provider: str = "gemma"
     assistant_provider_url: str = ""
     assistant_api_key: str = ""
-    assistant_model: str = "docsly-assistant"
+    assistant_model: str = ""
     piston_url: str = "http://localhost:2000"
     sandbox_enabled: bool = True
     user_throttle_per_minute: int = 600

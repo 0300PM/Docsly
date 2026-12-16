@@ -7,7 +7,6 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from config import get_settings
 from crud import (
     Collection,
     create_record,

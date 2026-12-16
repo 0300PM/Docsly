@@ -12,11 +12,13 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from assistant import PROVIDER_IDS, Provider, build_provider
 from config import get_settings
 from crud import Collection, create_record, delete_record, list_records, update_record
 from db import get_session_factory
 from models import ChatMessageRecord, ChatThreadRecord, SnippetRecord
 from schemas import (
+    AssistantConfig,
     ChatMessage,
     ChatMessagePatch,
     ChatPrompt,
@@ -42,28 +44,41 @@ MESSAGES = Collection(
 SNIPPETS = Collection(SnippetRecord, Snippet, limit=50)
 
 
-def _provider_stream(history: list[dict[str, str]]) -> AsyncIterator[str]:
-    if not get_settings().assistant_provider_url:
+def active_provider() -> Provider:
+    settings = get_settings()
+    provider_id = settings.assistant_provider if settings.assistant_provider in PROVIDER_IDS else "custom"
+    return build_provider(
+        provider_id,
+        settings.assistant_provider_url,
+        settings.assistant_model,
+        settings.assistant_api_key,
+    )
+
+
+def _provider_stream(provider: Provider, history: list[dict[str, str]]) -> AsyncIterator[str]:
+    if not provider.configured:
         last = history[-1]["content"] if history else ""
         return _single(f"{DEMO_PREFIX}„{last[:200]}”.")
-    return _stream_provider(history)
+    return _stream_provider(provider, history)
 
 
 async def _single(text: str) -> AsyncIterator[str]:
     yield text
 
 
-async def _stream_provider(history: list[dict[str, str]]) -> AsyncIterator[str]:
+async def _stream_provider(
+    provider: Provider, history: list[dict[str, str]]
+) -> AsyncIterator[str]:
     settings = get_settings()
     payload = {
-        "model": settings.assistant_model,
+        "model": provider.model,
         "stream": True,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *history],
     }
     headers = {"authorization": f"Bearer {settings.assistant_api_key}"}
     async with httpx.AsyncClient(timeout=60.0) as client:
         async with client.stream(
-            "POST", settings.assistant_provider_url, json=payload, headers=headers
+            "POST", provider.url, json=payload, headers=headers
         ) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
@@ -78,6 +93,12 @@ async def _stream_provider(history: list[dict[str, str]]) -> AsyncIterator[str]:
                     continue
                 if delta:
                     yield delta
+
+
+@router.get("/config/", response_model=AssistantConfig)
+def assistant_config(user: CurrentUser) -> AssistantConfig:
+    provider = active_provider()
+    return AssistantConfig(provider=provider.id, model=provider.model, configured=provider.configured)
 
 
 @router.get("/threads/", response_model=list[ChatThread])
@@ -142,7 +163,13 @@ def stream_thread(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nie ma takiej rozmowy.")
 
     prompt = payload.prompt.strip()
-    session.add(ChatMessageRecord(workspace_id=workspace.id, thread_id=thread.id, role="user", content=prompt))
+    if not prompt:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Puste zapytanie."
+        )
+    session.add(
+        ChatMessageRecord(workspace_id=workspace.id, thread_id=thread.id, role="user", content=prompt)
+    )
     assistant = ChatMessageRecord(workspace_id=workspace.id, thread_id=thread.id, role="assistant")
     session.add(assistant)
     if thread.title == "Nowa rozmowa":
@@ -151,11 +178,12 @@ def stream_thread(
     session.refresh(assistant)
 
     history = _history(session, thread.id)
+    provider = active_provider()
 
     async def generate() -> AsyncIterator[bytes]:
         collected: list[str] = []
         try:
-            async for chunk in _provider_stream(history):
+            async for chunk in _provider_stream(provider, history):
                 collected.append(chunk)
                 yield chunk.encode("utf-8")
         except Exception as error:  # noqa: BLE001 - dostawca modelu jest zewnętrzny

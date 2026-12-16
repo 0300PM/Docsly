@@ -23,7 +23,6 @@ from security import (
     create_access_token,
     current_user,
     hash_password,
-    resolve_workspace,
     user_from_websocket_token,
     verify_password,
 )
