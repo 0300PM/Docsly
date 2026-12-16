@@ -122,7 +122,7 @@ pub fn app(state: AppState) -> Router {
         )
         .route("/ws/presence/", get(routes::sockets::presence))
         .route("/ws/threads/{id}/", get(routes::sockets::thread))
-        .fallback(get(routes::collections::not_found))
+        .fallback(routes::static_files::serve)
         .layer(CompressionLayer::new())
         .layer(cors)
         .with_state(state)

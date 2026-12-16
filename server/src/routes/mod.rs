@@ -5,3 +5,4 @@ pub mod sandbox;
 pub mod sockets;
 pub mod system;
 pub mod workspace;
+pub mod static_files;

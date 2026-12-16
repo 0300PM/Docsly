@@ -33,6 +33,7 @@ pub struct Config {
     pub sandbox_enabled: bool,
     pub allowed_origins: Vec<String>,
     pub access_token_ttl_minutes: i64,
+    pub static_dir: Option<PathBuf>,
 }
 
 impl Config {
@@ -75,6 +76,7 @@ impl Config {
             access_token_ttl_minutes: read("ACCESS_TOKEN_TTL_MINUTES")
                 .and_then(|value| value.parse().ok())
                 .unwrap_or(60),
+            static_dir: read("STATIC_DIR").map(PathBuf::from),
         }
     }
 
@@ -94,6 +96,7 @@ impl Config {
             sandbox_enabled: false,
             allowed_origins: Vec::new(),
             access_token_ttl_minutes: 60,
+            static_dir: None,
         }
     }
 

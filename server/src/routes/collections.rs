@@ -73,7 +73,3 @@ pub async fn remove(
     collections::remove(&state, &spec, &workspace.id, &id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
-
-pub async fn not_found() -> ApiError {
-    ApiError::not_found("Nie znaleziono zasobu.")
-}
