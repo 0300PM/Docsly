@@ -67,12 +67,46 @@ docker compose up --build
 docker compose --profile sandbox up --build   # dodatkowo Piston
 ```
 
+### Asystent AI (Google Gemma 4 12B)
+
+Asystent używa modelu `google/gemma-4-12b-it` przez endpoint zgodny z OpenAI. Wybierz dostawcę
+zmienną `DOCSLY_ASSISTANT_PROVIDER`:
+
+| Wartość  | Endpoint                                              | Klucz API                          |
+| -------- | ----------------------------------------------------- | ---------------------------------- |
+| `gemma`  | lokalny serwer LiteRT-LM, `http://127.0.0.1:9379`     | niepotrzebny                       |
+| `gemini` | Google AI Studio (OpenAI-compatible)                  | `DOCSLY_ASSISTANT_API_KEY`         |
+| `openai` | OpenAI                                                | `DOCSLY_ASSISTANT_API_KEY`         |
+| `custom` | dowolny endpoint z `DOCSLY_ASSISTANT_PROVIDER_URL`    | zależnie od serwera                |
+
+Lokalnie, bez chmury:
+
+```bash
+litert-lm import --from-huggingface-repo=litert-community/gemma-4-12B-it-litert-lm \
+  gemma-4-12B-it.litertlm gemma4-12b
+litert-lm serve
+```
+
+W chmurze wystarczy klucz z Google AI Studio:
+
+```bash
+DOCSLY_ASSISTANT_PROVIDER=gemini
+DOCSLY_ASSISTANT_API_KEY=<klucz>
+```
+
+Stan modelu pokazuje `GET /api/chat/config/`, a pasek pod polem wiadomości w module Asystent.
+Bez klucza (lub bez lokalnego serwera) asystent odpowiada demonstracyjnie, ale rozmowy nadal
+zapisują się w bazie.
+
 ### Desktop
 
 ```bash
 npm run desktop:dev
 npm run desktop:build
 ```
+
+Build desktop wymaga Rust (stable) oraz zależności systemowych Tauri
+(https://v2.tauri.app/start/prerequisites/).
 
 ## Moduły
 
@@ -152,9 +186,10 @@ Prefiks `DOCSLY_`; wartości można trzymać w `backend/.env` (wzór: `backend/.
 | `DOCSLY_VAULT_SECRET`           | klucz Fernet sejfu (pusty = wyprowadzony z sekretu)     |
 | `DOCSLY_BOOTSTRAP_EMAIL`        | konto startowe (domyślnie `dev@docsly.local`)           |
 | `DOCSLY_BOOTSTRAP_PASSWORD`     | hasło konta startowego                                  |
+| `DOCSLY_ASSISTANT_PROVIDER`     | `gemma`, `gemini`, `openai` lub `custom` (domyślnie `gemma`) |
 | `DOCSLY_ASSISTANT_PROVIDER_URL` | endpoint modelu (OpenAI-compatible, streaming)          |
 | `DOCSLY_ASSISTANT_API_KEY`      | klucz dostawcy modelu                                   |
-| `DOCSLY_ASSISTANT_MODEL`        | nazwa modelu                                            |
+| `DOCSLY_ASSISTANT_MODEL`        | nazwa modelu, domyślnie `google/gemma-4-12b-it`          |
 | `DOCSLY_PISTON_URL`             | adres Piston (domyślnie `http://localhost:2000`)        |
 | `DOCSLY_SANDBOX_ENABLED`        | wyłączenie sandboxa (`false`)                           |
 | `DOCSLY_ALLOWED_ORIGINS`        | dozwolone originy frontendu                             |
