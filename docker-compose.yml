@@ -1,48 +1,35 @@
-name: docsly
-
 services:
   api:
-    build: ./backend
-    container_name: docsly-api
-    restart: unless-stopped
-    ports:
-      - '${DOCSLY_PORT:-8000}:8000'
+    build:
+      context: .
+      dockerfile: Dockerfile
     environment:
-      DOCSLY_SECRET_KEY: ${DOCSLY_SECRET_KEY:-dev-insecure-key-change-me}
+      DOCSLY_PORT: 8000
       DOCSLY_DATABASE_PATH: /data/docsly.db
-      DOCSLY_VAULT_SECRET: ${DOCSLY_VAULT_SECRET:-}
+      DOCSLY_SECRET_KEY: ${DOCSLY_SECRET_KEY:-dev-insecure-key-change-me}
       DOCSLY_BOOTSTRAP_EMAIL: ${DOCSLY_BOOTSTRAP_EMAIL:-dev@docsly.local}
       DOCSLY_BOOTSTRAP_PASSWORD: ${DOCSLY_BOOTSTRAP_PASSWORD:-docsly-dev}
       DOCSLY_ASSISTANT_PROVIDER: ${DOCSLY_ASSISTANT_PROVIDER:-gemma}
-      DOCSLY_ASSISTANT_PROVIDER_URL: ${DOCSLY_ASSISTANT_PROVIDER_URL:-}
-      DOCSLY_ASSISTANT_API_KEY: ${DOCSLY_ASSISTANT_API_KEY:-}
+      DOCSLY_ASSISTANT_PROVIDER_URL: ${DOCSLY_ASSISTANT_PROVIDER_URL:-http://host.docker.internal:9379/v1/chat/completions}
       DOCSLY_ASSISTANT_MODEL: ${DOCSLY_ASSISTANT_MODEL:-google/gemma-4-12b-it}
-      DOCSLY_PISTON_URL: ${DOCSLY_PISTON_URL:-http://localhost:2000}
-      DOCSLY_ALLOWED_ORIGINS: ${DOCSLY_ALLOWED_ORIGINS:-http://localhost:1420,http://tauri.localhost,https://tauri.localhost,http://localhost:5173,http://127.0.0.1:5173}
+      DOCSLY_ASSISTANT_API_KEY: ${DOCSLY_ASSISTANT_API_KEY:-}
+      DOCSLY_PISTON_URL: ${DOCSLY_PISTON_URL:-http://piston:2000}
+      DOCSLY_ALLOWED_ORIGINS: ${DOCSLY_ALLOWED_ORIGINS:-http://localhost:1420,http://tauri.localhost}
+    ports:
+      - '8000:8000'
     volumes:
       - docsly-data:/data
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'python',
-          '-c',
-          "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health/')",
-        ]
-      interval: 15s
-      timeout: 5s
-      retries: 5
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    depends_on:
+      - piston
 
   piston:
     image: ghcr.io/engineer-man/piston
-    container_name: docsly-piston
     restart: unless-stopped
-    profiles: ['sandbox']
     privileged: true
-    tmpfs:
-      - /piston/jobs:exec
     volumes:
-      - piston-data:/piston/packages
+      - piston-data:/piston
     ports:
       - '2000:2000'
 
