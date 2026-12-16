@@ -1,6 +1,7 @@
 import type {
   ActivityEntry,
   ActivityType,
+  AssistantStatus,
   ChatMessage,
   ChatThread,
   CollectionKey,
@@ -23,6 +24,7 @@ export interface Repository {
   loadWorkspace(): Promise<Workspace>
   renameWorkspace?(name: string): Promise<Workspace>
   loadData(): Promise<WorkspaceData>
+  loadAssistantStatus?(): Promise<AssistantStatus>
   save(collection: CollectionKey, items: unknown[]): Promise<void>
   streamChat(threadId: string, prompt: string, signal: AbortSignal): AsyncIterable<string>
   runCode(

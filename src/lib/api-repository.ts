@@ -1,6 +1,6 @@
 import { COLLECTIONS, withSlashTrimmed } from '@/domain/collections'
 import { emptyData } from '@/domain/models'
-import type { CollectionKey, Workspace, WorkspaceData } from '@/domain/models'
+import type { AssistantStatus, CollectionKey, Workspace, WorkspaceData } from '@/domain/models'
 import { ensureToken } from './auth'
 import type { Repository } from './repository'
 
@@ -152,6 +152,10 @@ export const createApiRepository = (config: ApiConfig): Repository => {
 
     async loadWorkspace() {
       return request<Workspace>('/api/workspace/')
+    },
+
+    async loadAssistantStatus() {
+      return request<AssistantStatus>('/api/chat/config/')
     },
 
     async renameWorkspace(name: string) {

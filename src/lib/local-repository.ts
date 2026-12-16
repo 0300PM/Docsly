@@ -1,4 +1,4 @@
-import { COLLECTIONS } from '@/domain/collections'
+import { ASSISTANT_MODEL, COLLECTIONS } from '@/domain/collections'
 import { emptyData, id, now } from '@/domain/models'
 import type { CollectionKey, Workspace, WorkspaceData } from '@/domain/models'
 import type { Repository } from './repository'
@@ -11,7 +11,7 @@ const DEMO_ANSWER = (prompt: string): string =>
   [
     'Tryb lokalny nie wysyła zapytań do modelu.',
     `Zapisane zapytanie: „${prompt.slice(0, 160)}”.`,
-    'Aby uzyskać odpowiedź z modelu, ustaw tryb API i uruchom backend Django.',
+    'Aby uzyskać odpowiedź z modelu, ustaw tryb API i uruchom backend FastAPI.',
   ].join('\n\n')
 
 const createWorkspace = (): Workspace => ({
@@ -41,7 +41,7 @@ const localScript = (
   const echo =
     language === 'javascript' || language === 'typescript'
       ? 'Tryb lokalny wykonuje wyłącznie skrypt w Web Workerze.'
-      : 'Uruchamianie poza przeglądarką wymaga backendu Django.'
+      : 'Uruchamianie poza przeglądarką wymaga backendu FastAPI.'
   return {
     output: `${echo}\nPlik: ${lines} linii, ${source.length} znaków.\n\n${source.slice(0, 400)}`,
     failed: false,
@@ -68,6 +68,10 @@ export const createLocalRepository = (): Repository => {
 
     async loadData() {
       return data
+    },
+
+    async loadAssistantStatus() {
+      return { provider: 'local', model: ASSISTANT_MODEL, configured: false }
     },
 
     async save(collection: CollectionKey, items: unknown[]) {

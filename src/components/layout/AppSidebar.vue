@@ -107,7 +107,7 @@ const close = () => {
         </span>
       </RouterLink>
       <p class="mono truncate text-[11px] text-[var(--app-muted)]">
-        {{ workspace.repository.mode === 'api' ? 'API · Django' : 'lokalnie · localStorage' }}
+        {{ workspace.repository.mode === 'api' ? 'API · FastAPI' : 'lokalnie · localStorage' }}
       </p>
     </div>
   </aside>
