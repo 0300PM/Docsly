@@ -17,7 +17,7 @@ pub async fn list(
     Path(collection): Path<String>,
 ) -> ApiResult<Json<Vec<collections::Row>>> {
     let spec = spec_or_error(&collection)?;
-        let user = user_from_request(&state, &headers).await?;
+    let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     Ok(Json(collections::list(&state, &spec, &workspace.id).await?))
 }
@@ -29,7 +29,7 @@ pub async fn create(
     Json(body): Json<Map<String, Value>>,
 ) -> ApiResult<(StatusCode, Json<collections::Row>)> {
     let spec = spec_or_error(&collection)?;
-        let user = user_from_request(&state, &headers).await?;
+    let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let row = collections::create(&state, &spec, &workspace.id, &body).await?;
     Ok((StatusCode::CREATED, Json(row)))
@@ -41,9 +41,11 @@ pub async fn read(
     Path((collection, id)): Path<(String, String)>,
 ) -> ApiResult<Json<collections::Row>> {
     let spec = spec_or_error(&collection)?;
-        let user = user_from_request(&state, &headers).await?;
+    let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
-    Ok(Json(collections::fetch(&state, &spec, &workspace.id, &id).await?))
+    Ok(Json(
+        collections::fetch(&state, &spec, &workspace.id, &id).await?,
+    ))
 }
 
 pub async fn update(
@@ -53,9 +55,11 @@ pub async fn update(
     Json(body): Json<Map<String, Value>>,
 ) -> ApiResult<Json<collections::Row>> {
     let spec = spec_or_error(&collection)?;
-        let user = user_from_request(&state, &headers).await?;
+    let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
-    Ok(Json(collections::update(&state, &spec, &workspace.id, &id, &body).await?))
+    Ok(Json(
+        collections::update(&state, &spec, &workspace.id, &id, &body).await?,
+    ))
 }
 
 pub async fn remove(
@@ -64,7 +68,7 @@ pub async fn remove(
     Path((collection, id)): Path<(String, String)>,
 ) -> ApiResult<StatusCode> {
     let spec = spec_or_error(&collection)?;
-        let user = user_from_request(&state, &headers).await?;
+    let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     collections::remove(&state, &spec, &workspace.id, &id).await?;
     Ok(StatusCode::NO_CONTENT)

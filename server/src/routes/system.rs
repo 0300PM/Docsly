@@ -6,7 +6,10 @@ use crate::models::Health;
 use crate::state::AppState;
 
 pub async fn health(State(state): State<AppState>) -> ApiResult<Json<Health>> {
-    let database = match sqlx::query_scalar::<_, i64>("SELECT 1").fetch_one(&state.pool).await {
+    let database = match sqlx::query_scalar::<_, i64>("SELECT 1")
+        .fetch_one(&state.pool)
+        .await
+    {
         Ok(_) => "up",
         Err(_) => "down",
     };

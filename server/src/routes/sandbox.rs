@@ -12,8 +12,11 @@ use crate::state::{user_from_request, workspace_for, AppState};
 const MAX_SOURCE: usize = 128 * 1024;
 const LANGUAGES: [&str; 6] = ["python", "javascript", "typescript", "go", "rust", "bash"];
 
-pub async fn config(State(state): State<AppState>, headers: axum::http::HeaderMap) -> ApiResult<Json<Value>> {
-        let user = user_from_request(&state, &headers).await?;
+pub async fn config(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let user = user_from_request(&state, &headers).await?;
     workspace_for(&state, &user).await?;
     Ok(Json(json!({
         "enabled": state.config.sandbox_enabled,
@@ -27,7 +30,7 @@ pub async fn run(
     headers: axum::http::HeaderMap,
     Json(body): Json<RunRequest>,
 ) -> ApiResult<Json<RunResult>> {
-        let user = user_from_request(&state, &headers).await?;
+    let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
 
     if !state.config.sandbox_enabled {
@@ -41,7 +44,10 @@ pub async fn run(
     }
 
     let started = Instant::now();
-    let endpoint = format!("{}/api/v2/execute", crate::assistant::piston_url(&state.config).trim_end_matches('/'));
+    let endpoint = format!(
+        "{}/api/v2/execute",
+        crate::assistant::piston_url(&state.config).trim_end_matches('/')
+    );
     let payload = json!({
         "language": body.language,
         "version": "*",

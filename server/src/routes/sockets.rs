@@ -26,13 +26,24 @@ pub async fn thread(
     upgrade.on_upgrade(move |socket| presence_loop(state, socket, token, Some(thread_id)))
 }
 
-async fn presence_loop(state: AppState, mut socket: WebSocket, token: String, thread_id: Option<String>) {
+async fn presence_loop(
+    state: AppState,
+    mut socket: WebSocket,
+    token: String,
+    thread_id: Option<String>,
+) {
     if token.is_empty() {
         let _ = socket.send(Message::Close(None)).await;
         return;
     }
     let Ok(user) = user_from_token(&state, &token).await else {
-        let _ = socket.send(Message::Text(json!({ "type": "error", "detail": "Brak autoryzacji." }).to_string().into())).await;
+        let _ = socket
+            .send(Message::Text(
+                json!({ "type": "error", "detail": "Brak autoryzacji." })
+                    .to_string()
+                    .into(),
+            ))
+            .await;
         let _ = socket.send(Message::Close(None)).await;
         return;
     };
@@ -45,7 +56,10 @@ async fn presence_loop(state: AppState, mut socket: WebSocket, token: String, th
     let messages = collections::spec("messages").unwrap();
 
     if let Some(id) = &thread_id {
-        if collections::fetch(&state, &threads, &workspace.id, id).await.is_err() {
+        if collections::fetch(&state, &threads, &workspace.id, id)
+            .await
+            .is_err()
+        {
             let _ = socket.send(Message::Close(None)).await;
             return;
         }
@@ -55,14 +69,22 @@ async fn presence_loop(state: AppState, mut socket: WebSocket, token: String, th
                     continue;
                 }
                 let payload = json!({ "type": "message", "message": message });
-                if socket.send(Message::Text(payload.to_string().into())).await.is_err() {
+                if socket
+                    .send(Message::Text(payload.to_string().into()))
+                    .await
+                    .is_err()
+                {
                     return;
                 }
             }
         }
     } else {
         let payload = json!({ "type": "ready", "user": user.email });
-        if socket.send(Message::Text(payload.to_string().into())).await.is_err() {
+        if socket
+            .send(Message::Text(payload.to_string().into()))
+            .await
+            .is_err()
+        {
             return;
         }
     }
@@ -81,7 +103,9 @@ async fn presence_loop(state: AppState, mut socket: WebSocket, token: String, th
             }
             Some("subscribe") => {
                 let owned = match &action.thread_id {
-                    Some(id) => collections::fetch(&state, &threads, &workspace.id, id).await.is_ok(),
+                    Some(id) => collections::fetch(&state, &threads, &workspace.id, id)
+                        .await
+                        .is_ok(),
                     None => false,
                 };
                 let payload = if owned {
@@ -92,7 +116,9 @@ async fn presence_loop(state: AppState, mut socket: WebSocket, token: String, th
                 let _ = socket.send(Message::Text(payload.to_string().into())).await;
             }
             _ => {
-                let Some(id) = thread_id.clone() else { continue };
+                let Some(id) = thread_id.clone() else {
+                    continue;
+                };
                 let content = action.content.unwrap_or_default().trim().to_string();
                 if content.is_empty() {
                     continue;
@@ -101,7 +127,8 @@ async fn presence_loop(state: AppState, mut socket: WebSocket, token: String, th
                 input.insert("threadId".into(), Value::String(id));
                 input.insert("role".into(), Value::String("user".into()));
                 input.insert("content".into(), Value::String(content));
-                if let Ok(row) = collections::create(&state, &messages, &workspace.id, &input).await {
+                if let Ok(row) = collections::create(&state, &messages, &workspace.id, &input).await
+                {
                     let payload = json!({ "type": "message", "message": row });
                     let _ = socket.send(Message::Text(payload.to_string().into())).await;
                 }

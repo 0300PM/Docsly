@@ -9,12 +9,11 @@ pub async fn token(
     State(state): State<AppState>,
     Json(body): Json<TokenRequest>,
 ) -> ApiResult<Json<TokenResponse>> {
-    let row: Option<(String, String, String, String, String)> = sqlx::query_as(
-        "SELECT id, email, name, role, password_hash FROM users WHERE email = ?",
-    )
-    .bind(body.email.trim().to_lowercase())
-    .fetch_optional(&state.pool)
-    .await?;
+    let row: Option<(String, String, String, String, String)> =
+        sqlx::query_as("SELECT id, email, name, role, password_hash FROM users WHERE email = ?")
+            .bind(body.email.trim().to_lowercase())
+            .fetch_optional(&state.pool)
+            .await?;
 
     let (id, email, name, role, password_hash) =
         row.ok_or_else(|| ApiError::unauthorized("Nieprawidłowe dane logowania."))?;
@@ -22,7 +21,12 @@ pub async fn token(
         return Err(ApiError::unauthorized("Nieprawidłowe dane logowania."));
     }
 
-    let user = User { id, email, name, role };
+    let user = User {
+        id,
+        email,
+        name,
+        role,
+    };
     let (access, expires_in) = crate::auth::issue(&state, &user);
     Ok(Json(TokenResponse {
         access,
@@ -32,7 +36,10 @@ pub async fn token(
     }))
 }
 
-pub async fn me(State(state): State<AppState>, headers: axum::http::HeaderMap) -> ApiResult<Json<User>> {
-        let user = user_from_request(&state, &headers).await?;
+pub async fn me(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> ApiResult<Json<User>> {
+    let user = user_from_request(&state, &headers).await?;
     Ok(Json(user))
 }
