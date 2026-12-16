@@ -3,11 +3,9 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
-const python = [
-  resolve(root, 'backend/.venv/Scripts/python.exe'),
-  resolve(root, '.venv/Scripts/python.exe'),
-  resolve(root, 'backend/.venv/bin/python'),
-].find((candidate) => existsSync(candidate))
+const venv = resolve(root, 'backend/.venv')
+const interpreters = [resolve(venv, 'Scripts/python.exe'), resolve(venv, 'bin/python')]
+const python = interpreters.find((candidate) => existsSync(candidate))
 
 if (!python) {
   console.error('Brak środowiska Pythona. Uruchom najpierw: npm run api:install')
