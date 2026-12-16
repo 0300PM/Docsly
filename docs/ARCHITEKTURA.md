@@ -79,8 +79,10 @@ backend/
 - Każde zapytanie jest filtrowane po `workspace_id` zalogowanego użytkownika; rekord spoza
   przestrzeni zwraca `404`.
 - Sejf: pole `secret` jest szyfrowane Fernet przed zapisem i odszyfrowywane przy odczycie.
-- Czat: `POST /api/chat/threads/{id}/stream/` zwraca `text/plain` ze strumieniem; bez
-  `DOCSLY_ASSISTANT_PROVIDER_URL` odpowiedź jest demonstracyjna, a wiadomości użytkownika
+- Czat: `POST /api/chat/threads/{id}/stream/` zwraca `text/plain` ze strumieniem. Dostawca
+  modelu jest wybierany przez `DOCSLY_ASSISTANT_PROVIDER` (`gemma` = lokalny serwer LiteRT-LM,
+  `gemini` = Google AI Studio, `openai`, `custom`), a `GET /api/chat/config/` mówi, czy model
+  jest skonfigurowany. Bez klucza odpowiedź jest demonstracyjna, a wiadomości użytkownika
   i asystenta i tak trafiają do bazy.
 - WebSocket: `ws/presence/` (obecność, ping/pong) i `ws/threads/{id}/`, autoryzacja przez
   token w query string, bo przeglądarka nie ustawi nagłówka `Authorization`.
