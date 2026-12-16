@@ -1,6 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
+use jsonwebtoken::{encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 
 use crate::models::User;
@@ -34,7 +34,7 @@ pub fn issue(state: &AppState, user: &User) -> (String, i64) {
 
 pub fn decode(state: &AppState, token: &str) -> Result<Claims, jsonwebtoken::errors::Error> {
     let validation = Validation::new(Algorithm::HS256);
-    decode::<Claims>(
+    jsonwebtoken::decode::<Claims>(
         token,
         &DecodingKey::from_secret(state.config.secret().as_bytes()),
         &validation,
