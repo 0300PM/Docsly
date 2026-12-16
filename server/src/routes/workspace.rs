@@ -1,5 +1,5 @@
-use axum::extract::{Path, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::extract::{FromRequestParts, Path, State};
+use axum::http::StatusCode;
 use axum::Json;
 use serde_json::{json, Map, Value};
 
@@ -8,19 +8,17 @@ use crate::error::{ApiError, ApiResult};
 use crate::models::{RenameRequest, StageRequest, Workspace};
 use crate::state::{user_from_request, workspace_for, AppState};
 
-pub async fn read(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Workspace>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+pub async fn read(State(state): State<AppState>, headers: axum::http::HeaderMap) -> ApiResult<Json<Workspace>> {
+        let user = user_from_request(&state, &headers).await?;
     Ok(Json(workspace_for(&state, &user).await?))
 }
 
 pub async fn rename(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
     Json(body): Json<RenameRequest>,
 ) -> ApiResult<Json<Workspace>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let name = body.name.trim();
     if name.is_empty() {
@@ -69,9 +67,8 @@ fn transliterate(character: char) -> char {
     }
 }
 
-pub async fn snapshot(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+pub async fn snapshot(State(state): State<AppState>, headers: axum::http::HeaderMap) -> ApiResult<Json<Value>> {
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
 
     let mut payload = Map::new();
@@ -82,7 +79,7 @@ pub async fn snapshot(State(state): State<AppState>, headers: HeaderMap) -> ApiR
                 collections::list(&state, &spec, &workspace.id)
                     .await?
                     .into_iter()
-                    .map(Value::Object)
+                    .map(|row| Value::Object(row.into_iter().collect()))
                     .collect(),
             ),
         );
@@ -121,11 +118,10 @@ pub async fn public_document(
 
 pub async fn toggle_share(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let spec = collections::spec("documents").unwrap();
     let row = collections::fetch(&state, &spec, &workspace.id, &id).await?;
@@ -142,12 +138,11 @@ pub async fn toggle_share(
 
 pub async fn move_stage(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    headers: axum::http::HeaderMap,
     Path(id): Path<String>,
     Json(body): Json<StageRequest>,
 ) -> ApiResult<Json<collections::Row>> {
-    let request = crate::routes::request_from_headers(headers);
-    let user = user_from_request(&state, &request).await?;
+        let user = user_from_request(&state, &headers).await?;
     let workspace = workspace_for(&state, &user).await?;
     let spec = collections::spec("pipeline").unwrap();
     let stages = ["discovery", "proposal", "negotiation", "won", "lost"];
