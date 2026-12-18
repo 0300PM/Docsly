@@ -5,6 +5,7 @@ import AppField from '@/components/ui/AppField.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import Badge from '@/components/ui/Badge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import SearchField from '@/components/ui/SearchField.vue'
 import { Copy, KeyRound, Plus, Trash } from '@/components/ui/icon-registry'
 import { matches, passwordStrength, relativeTime } from '@/domain/metrics'
@@ -70,7 +71,12 @@ const strengthLabel = (value: string) => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 sm:p-4">
+  <div class="flex w-full flex-col gap-3 p-3 sm:p-4">
+    <PageHeader
+      title="Sejf"
+      breadcrumb="Dane"
+      description="Dane dostępowe zaszyfrowane po stronie serwera (ChaCha20-Poly1305)."
+    />
     <div class="flex flex-wrap items-center gap-2">
       <SearchField v-model="query" placeholder="Szukaj w sejfie…" class="w-full max-w-xs" />
       <Badge v-if="weak" :label="`${weak} słabych haseł`" tone="danger" class="ml-auto" />

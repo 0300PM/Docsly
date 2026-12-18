@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import Badge from '@/components/ui/Badge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SearchField from '@/components/ui/SearchField.vue'
+import FilterBar from '@/components/ui/FilterBar.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import SegmentedTabs from '@/components/ui/SegmentedTabs.vue'
 import { Activity } from '@/components/ui/icon-registry'
 import { formatLongDate, matches, relativeTime } from '@/domain/metrics'
@@ -55,11 +57,16 @@ const grouped = computed(() => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3 sm:p-4">
-    <div class="flex flex-wrap items-center gap-2">
+  <div class="flex w-full flex-col gap-3 p-3 sm:p-4">
+    <PageHeader
+      title="Aktywność"
+      breadcrumb="System"
+      description="Dziennik zdarzeń przestrzeni — audyt zmian i operacji."
+    />
+    <FilterBar label="Filtry zdarzeń">
       <SearchField v-model="query" placeholder="Szukaj zdarzeń…" class="w-full max-w-xs" />
       <SegmentedTabs v-model="filter" :tabs="tabs" class="min-w-0 flex-1" label="Typy zdarzeń" />
-    </div>
+    </FilterBar>
 
     <div v-if="grouped.length" class="flex flex-col gap-4">
       <section v-for="[day, items] in grouped" :key="day">

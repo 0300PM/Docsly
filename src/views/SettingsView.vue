@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppPanel from '@/components/ui/AppPanel.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import Badge from '@/components/ui/Badge.vue'
 import { Refresh } from '@/components/ui/icon-registry'
 import { API_URL, TOKEN_KEY } from '@/domain/collections'
@@ -79,7 +80,12 @@ const checkHealth = async () => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3 sm:p-4">
+  <div class="mx-auto flex w-full max-w-4xl flex-col gap-3 p-3 sm:p-4">
+    <PageHeader
+      title="Ustawienia"
+      breadcrumb="System"
+      description="Wygląd, region, źródło danych i asystent."
+    />
     <AppPanel title="Przestrzeń" description="Nazwa widoczna w nawigacji">
       <div class="flex flex-wrap items-end gap-2">
         <div class="min-w-[220px] flex-1">

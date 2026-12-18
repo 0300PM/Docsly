@@ -11,6 +11,7 @@ pub enum Kind {
     Text,
     Bool,
     Money,
+    Integer,
     Tags,
 }
 
@@ -111,7 +112,7 @@ const PIPELINE_FIELDS: &[Field] = &[
     text("title", "title", true, 200),
     money("value", "value"),
     text("stage", "stage", false, 16),
-    field("probability", "probability", Kind::Money, false, 0),
+    field("probability", "probability", Kind::Integer, false, 0),
     optional_text("contactId", "contact_id", 64),
     optional_text("expectedCloseDate", "expected_close_date", 64),
     optional_text("notes", "notes", usize::MAX),
@@ -375,6 +376,7 @@ pub fn decode_row(spec: &Spec, raw: &sqlx::sqlite::SqliteRow) -> ApiResult<Row> 
                     let number = raw.try_get::<f64, _>(field.column).unwrap_or(0.0);
                     Value::from(number)
                 }
+                Kind::Integer => Value::from(raw.try_get::<i64, _>(field.column).unwrap_or(0)),
                 Kind::Tags => {
                     let text = text_at(raw, field.column);
                     serde_json::from_str(&text).unwrap_or_else(|_| Value::Array(Vec::new()))
@@ -453,6 +455,15 @@ pub fn sanitise(
                     Value::String(text) => text.parse().unwrap_or(0.0),
                     Value::Bool(flag) => f64::from(u8::from(*flag)),
                     _ => 0.0,
+                };
+                Value::from(number)
+            }
+            Kind::Integer => {
+                let number = match value {
+                    Value::Number(number) => number.as_i64().unwrap_or(0),
+                    Value::String(text) => text.parse::<i64>().unwrap_or(0),
+                    Value::Bool(flag) => i64::from(*flag),
+                    _ => 0,
                 };
                 Value::from(number)
             }

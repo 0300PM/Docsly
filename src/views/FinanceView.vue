@@ -6,6 +6,7 @@ import AppModal from '@/components/ui/AppModal.vue'
 import AppPanel from '@/components/ui/AppPanel.vue'
 import Badge from '@/components/ui/Badge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
 import { Plus, Trash, Wallet } from '@/components/ui/icon-registry'
 import {
@@ -73,7 +74,12 @@ const createTransaction = () => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-6xl flex-col gap-3 p-3 sm:p-4">
+  <div class="flex w-full flex-col gap-3 p-3 sm:p-4">
+    <PageHeader
+      title="Finanse"
+      breadcrumb="Dane"
+      description="Przychody, koszty i przepływy pieniężne w jednym widoku."
+    />
     <div class="flex flex-wrap items-center gap-2">
       <div class="grid flex-1 grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard

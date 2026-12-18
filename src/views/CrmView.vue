@@ -7,6 +7,9 @@ import Badge from '@/components/ui/Badge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SearchField from '@/components/ui/SearchField.vue'
 import SegmentedTabs from '@/components/ui/SegmentedTabs.vue'
+import FilterBar from '@/components/ui/FilterBar.vue'
+import MetricCard from '@/components/ui/MetricCard.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { Building2, Plus, Trash } from '@/components/ui/icon-registry'
 import { CONTACT_STATUS_LABEL } from '@/domain/labels'
 import { formatDate, initials, matches, money } from '@/domain/metrics'
@@ -111,19 +114,58 @@ const createOrganization = () => {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-6xl flex-col gap-3 p-3 sm:p-4">
-    <div class="flex flex-wrap items-center gap-2">
+  <div class="flex w-full flex-col gap-3 p-3 sm:p-4">
+    <PageHeader
+      title="Kontakty"
+      breadcrumb="Dane"
+      description="Relacje handlowe: osoby, organizacje i wartość przypisanych szans."
+    >
+      <template #actions>
+        <AppButton
+          variant="primary"
+          size="sm"
+          :icon="Plus"
+          @click="tab === 'contacts' ? (contactModal = true) : (organizationModal = true)"
+        >
+          {{ tab === 'contacts' ? 'Nowy kontakt' : 'Nowa organizacja' }}
+        </AppButton>
+      </template>
+    </PageHeader>
+
+    <section class="grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-label="Wskaźniki relacji">
+      <MetricCard
+        label="Kontakty"
+        :value="workspace.data.contacts.length"
+        hint="wszystkie osoby"
+        tone="accent"
+      />
+      <MetricCard
+        label="Organizacje"
+        :value="workspace.data.organizations.length"
+        hint="firmy w bazie"
+      />
+      <MetricCard
+        label="Gorące"
+        :value="workspace.data.contacts.filter((contact) => contact.status === 'hot').length"
+        hint="status gorący"
+      />
+      <MetricCard
+        label="Wartość"
+        :value="
+          money(
+            workspace.data.contacts.reduce((sum, contact) => sum + contact.value, 0),
+            settings.settings.currency,
+            settings.settings.locale,
+          )
+        "
+        hint="suma przypisanych szans"
+      />
+    </section>
+
+    <FilterBar label="Filtry kontaktów">
       <SearchField v-model="query" placeholder="Szukaj kontaktów…" class="w-full max-w-xs" />
       <SegmentedTabs v-model="tab" :tabs="tabs" class="min-w-0 flex-1" label="Widoki kontaktów" />
-      <AppButton
-        variant="primary"
-        size="sm"
-        :icon="Plus"
-        @click="tab === 'contacts' ? (contactModal = true) : (organizationModal = true)"
-      >
-        {{ tab === 'contacts' ? 'Kontakt' : 'Organizacja' }}
-      </AppButton>
-    </div>
+    </FilterBar>
 
     <div v-if="tab === 'contacts'" class="grid gap-3 lg:grid-cols-[1fr_300px]">
       <div

@@ -4,28 +4,52 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import Badge from '@/components/ui/Badge.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
-import ProgressBar from '@/components/ui/ProgressBar.vue'
+import BulkActions from '@/components/ui/BulkActions.vue'
+import DataTable from '@/components/ui/DataTable.vue'
+import type { Column } from '@/components/ui/DataTable.vue'
+import DrawerPanel from '@/components/ui/DrawerPanel.vue'
+import FilterBar from '@/components/ui/FilterBar.vue'
+import KeyValueList from '@/components/ui/KeyValueList.vue'
+import MetricCard from '@/components/ui/MetricCard.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import SearchField from '@/components/ui/SearchField.vue'
 import SegmentedTabs from '@/components/ui/SegmentedTabs.vue'
-import { Check, CheckSquare, Plus, Trash } from '@/components/ui/icon-registry'
+import { Plus, Trash } from '@/components/ui/icon-registry'
 import { PRIORITY_LABEL, TASK_STATUS_LABEL } from '@/domain/labels'
 import {
   formatDate,
+  formatDateTime,
   isDueToday,
   isOverdue,
   matches,
+  relativeTime,
   sortTasks,
   taskCompletion,
 } from '@/domain/metrics'
 import type { Priority, TaskItem, TaskStatus } from '@/domain/models'
+import { useSettingsStore } from '@/stores/settings'
 import { useWorkspaceStore } from '@/stores/workspace'
 
 const workspace = useWorkspaceStore()
+const settings = useSettingsStore()
+const locale = computed(() => settings.settings.locale)
 
 const query = ref('')
 const filter = ref('open')
 const creating = ref(false)
+const selected = ref<string[]>([])
+const detailId = ref('')
+const detailOpen = computed(() => Boolean(detailId.value))
+const detail = computed(() => tasks.value.find((task) => task.id === detailId.value) ?? null)
+
+const columns: Column[] = [
+  { key: 'title', label: 'Zadanie', width: '38%' },
+  { key: 'status', label: 'Status', width: '132px' },
+  { key: 'priority', label: 'Priorytet', width: '116px', hideBelow: 'md' },
+  { key: 'dueDate', label: 'Termin', width: '140px', hideBelow: 'sm', mono: true },
+  { key: 'tags', label: 'Tagi', hideBelow: 'lg' },
+]
+
 const form = ref({
   title: '',
   description: '',
@@ -67,6 +91,37 @@ const visible = computed(() => {
 })
 
 const completion = computed(() => taskCompletion(tasks.value))
+const openCount = computed(() => tabs.value[0]?.count ?? 0)
+const overdueCount = computed(() => tabs.value[2]?.count ?? 0)
+
+const detailItems = computed(() => {
+  const task = detail.value
+  if (!task) return []
+  return [
+    { label: 'Status', value: TASK_STATUS_LABEL[task.status] },
+    { label: 'Priorytet', value: PRIORITY_LABEL[task.priority] },
+    { label: 'Termin', value: task.dueDate ? formatDateTime(task.dueDate, locale.value) : '' },
+    { label: 'Utworzono', value: formatDateTime(task.createdAt, locale.value) },
+    { label: 'Edycja', value: relativeTime(task.updatedAt, locale.value) },
+    { label: 'Tagi', value: task.tags.map((tag) => `#${tag}`).join(' ') },
+  ]
+})
+
+const clearSelection = () => {
+  selected.value = []
+}
+
+const completeSelected = () => {
+  for (const taskId of selected.value) workspace.update('tasks', taskId, { status: 'completed' })
+  workspace.log('task', 'Ukończono zadania', `${selected.value.length} pozycji`)
+  clearSelection()
+}
+
+const removeSelected = () => {
+  for (const taskId of selected.value) workspace.remove('tasks', taskId)
+  workspace.log('task', 'Usunięto zadania', `${selected.value.length} pozycji`)
+  clearSelection()
+}
 
 const createTask = () => {
   const title = form.value.title.trim()
@@ -102,105 +157,147 @@ const statusHint = (task: TaskItem) =>
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-5xl flex-col gap-3 p-3 sm:p-4">
-    <div class="flex flex-wrap items-center gap-2">
+  <div class="flex w-full flex-col gap-3 p-3 sm:p-4">
+    <PageHeader
+      title="Zadania"
+      breadcrumb="Praca"
+      description="Kolejka pracy zespołu: priorytety, terminy i statusy. Zaznacz wiersze, aby wykonać akcje masowe."
+    >
+      <template #actions>
+        <AppButton variant="primary" size="sm" :icon="Plus" @click="creating = true">
+          Nowe zadanie
+        </AppButton>
+      </template>
+    </PageHeader>
+
+    <section class="grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-label="Wskaźniki zadań">
+      <MetricCard label="Otwarte" :value="openCount" hint="do zrobienia i w toku" tone="accent" />
+      <MetricCard
+        label="Po terminie"
+        :value="overdueCount"
+        hint="wymagają reakcji"
+        :tone="overdueCount ? 'danger' : 'neutral'"
+      />
+      <MetricCard
+        label="Ukończenie"
+        :value="`${completion}%`"
+        :hint="`${tasks.length} zadań łącznie`"
+      />
+      <MetricCard label="Wybrane" :value="selected.length" hint="zaznaczone w tabeli" />
+    </section>
+
+    <FilterBar label="Filtry zadań">
       <SearchField v-model="query" placeholder="Szukaj zadań…" class="w-full max-w-xs" />
-      <SegmentedTabs v-model="filter" :tabs="tabs" class="min-w-0 flex-1" label="Filtry zadań" />
-      <AppButton variant="primary" size="sm" :icon="Plus" @click="creating = true"
-        >Zadanie</AppButton
-      >
-    </div>
+      <SegmentedTabs v-model="filter" :tabs="tabs" class="min-w-0 flex-1" label="Zakres zadań" />
+    </FilterBar>
 
-    <div class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] px-4 py-3">
-      <ProgressBar :value="completion" label="Ukończenie wszystkich zadań" />
-    </div>
-
-    <ul v-if="visible.length" class="flex flex-col gap-1.5">
-      <li
-        v-for="task in visible"
-        :key="task.id"
-        class="group flex items-start gap-2.5 rounded-md border border-[var(--app-line)] bg-[var(--app-surface)] px-3 py-2.5"
-      >
-        <button
-          type="button"
-          class="focus-ring mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-xs border transition-colors"
-          :class="
-            task.status === 'completed'
-              ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[#0a0a0a]'
-              : task.status === 'in-progress'
-                ? 'border-[var(--color-accent)]'
-                : 'border-[var(--app-line-strong)] hover:border-[var(--app-muted)]'
-          "
-          :aria-label="statusHint(task)"
-          @click="cycleStatus(task)"
-        >
-          <Check v-if="task.status === 'completed'" :size="10" :stroke="3" aria-hidden="true" />
-        </button>
-
-        <div class="min-w-0 flex-1">
+    <DataTable
+      v-model:selected="selected"
+      :rows="visible"
+      :columns="columns"
+      selectable
+      empty-title="Brak zadań w tym widoku"
+      empty-description="Zmień filtr albo dodaj pierwsze zadanie."
+      @row-click="(task) => (detailId = task.id)"
+    >
+      <template #cell-title="{ row }">
+        <div class="min-w-0">
           <p
-            class="text-[13px] leading-snug"
+            class="truncate text-[13px]"
             :class="
-              task.status === 'completed'
+              row.status === 'completed'
                 ? 'text-[var(--app-muted)] line-through'
                 : 'text-[var(--app-ink)]'
             "
           >
-            {{ task.title }}
+            {{ row.title }}
           </p>
           <p
-            v-if="task.description"
-            class="mt-0.5 line-clamp-2 text-[12px] text-[var(--app-muted)]"
+            v-if="row.description"
+            class="mt-0.5 line-clamp-1 text-[11.5px] text-[var(--app-muted)]"
           >
-            {{ task.description }}
+            {{ row.description }}
           </p>
-          <div class="mt-1 flex flex-wrap items-center gap-1.5">
-            <Badge :label="PRIORITY_LABEL[task.priority]" :tone="priorityTone(task.priority)" />
-            <Badge :label="TASK_STATUS_LABEL[task.status]" />
-            <Badge v-if="isOverdue(task)" label="Po terminie" tone="danger" />
-            <Badge v-if="task.dueDate" :label="formatDate(task.dueDate)" />
-            <Badge v-for="tag in task.tags" :key="tag" :label="`#${tag}`" />
-          </div>
         </div>
-
-        <label class="sr-only" :for="`priority-${task.id}`"
-          >Priorytet zadania {{ task.title }}</label
+      </template>
+      <template #cell-status="{ row }">
+        <button
+          type="button"
+          class="focus-ring rounded-sm text-left"
+          :aria-label="statusHint(row)"
+          @click.stop="cycleStatus(row)"
         >
-        <select
-          :id="`priority-${task.id}`"
-          class="field h-8 w-auto shrink-0 text-[12px]"
-          :value="task.priority"
-          @change="
-            workspace.update('tasks', task.id, {
-              priority: ($event.target as HTMLSelectElement).value as Priority,
+          <Badge
+            :label="TASK_STATUS_LABEL[row.status]"
+            :tone="row.status === 'completed' ? 'accent' : 'neutral'"
+          />
+        </button>
+      </template>
+      <template #cell-priority="{ row }">
+        <Badge :label="PRIORITY_LABEL[row.priority]" :tone="priorityTone(row.priority)" />
+      </template>
+      <template #cell-dueDate="{ row }">
+        <span :class="isOverdue(row) ? 'text-[var(--color-danger)]' : ''">
+          {{ row.dueDate ? formatDate(row.dueDate) : '—' }}
+        </span>
+      </template>
+      <template #cell-tags="{ row }">
+        <span class="mono truncate text-[11px] text-[var(--app-muted)]">
+          {{ row.tags.map((tag) => `#${tag}`).join(' ') || '—' }}
+        </span>
+      </template>
+      <template #footer>
+        <span class="mono text-[11px] text-[var(--app-muted)]">
+          {{ visible.length }} z {{ tasks.length }} zadań
+        </span>
+        <button
+          type="button"
+          class="focus-ring rounded-sm text-[11.5px] text-[var(--app-dim)] hover:text-[var(--app-ink)]"
+          @click="selected = visible.map((task) => task.id)"
+        >
+          Zaznacz widoczne
+        </button>
+      </template>
+    </DataTable>
+
+    <BulkActions :count="selected.length" @clear="clearSelection">
+      <AppButton size="sm" @click="completeSelected">Oznacz jako gotowe</AppButton>
+      <AppButton size="sm" variant="danger" :icon="Trash" @click="removeSelected"> Usuń </AppButton>
+    </BulkActions>
+
+    <DrawerPanel
+      :open="detailOpen"
+      :title="detail?.title ?? 'Zadanie'"
+      description="Szczegóły zadania"
+      @close="detailId = ''"
+    >
+      <div v-if="detail" class="flex flex-col gap-3">
+        <p class="text-[12.5px] leading-relaxed text-[var(--app-dim)]">
+          {{ detail.description || 'Brak opisu.' }}
+        </p>
+        <KeyValueList :items="detailItems" />
+        <div class="flex flex-wrap gap-1.5">
+          <Badge :label="PRIORITY_LABEL[detail.priority]" :tone="priorityTone(detail.priority)" />
+          <Badge :label="TASK_STATUS_LABEL[detail.status]" />
+          <Badge v-if="isOverdue(detail)" label="Po terminie" tone="danger" />
+        </div>
+      </div>
+      <template #footer>
+        <AppButton size="sm" @click="detailId = ''">Zamknij</AppButton>
+        <AppButton
+          v-if="detail"
+          size="sm"
+          variant="primary"
+          @click="
+            workspace.update('tasks', detail.id, {
+              status: detail.status === 'completed' ? 'pending' : 'completed',
             })
           "
         >
-          <option v-for="(label, key) in PRIORITY_LABEL" :key="key" :value="key">
-            {{ label }}
-          </option>
-        </select>
-
-        <button
-          type="button"
-          class="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-sm text-[var(--app-muted)] hover:text-[var(--color-danger)]"
-          :aria-label="`Usuń zadanie ${task.title}`"
-          @click="workspace.remove('tasks', task.id)"
-        >
-          <Trash :size="12" aria-hidden="true" />
-        </button>
-      </li>
-    </ul>
-
-    <div v-else class="rounded-md border border-[var(--app-line)] bg-[var(--app-surface)]">
-      <EmptyState
-        title="Brak zadań w tym widoku"
-        description="Zadania sortują się według priorytetu i terminu."
-        :icon="CheckSquare"
-        action-label="Dodaj zadanie"
-        @action="creating = true"
-      />
-    </div>
+          {{ detail.status === 'completed' ? 'Wznów' : 'Ukończ' }}
+        </AppButton>
+      </template>
+    </DrawerPanel>
 
     <AppModal
       :open="creating"
