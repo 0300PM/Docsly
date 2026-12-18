@@ -41,6 +41,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const syncing = ref(false)
   const lastSyncError = ref('')
   const search = ref('')
+  const pendingCount = ref(0)
 
   const repository = computed<Repository>(() =>
     settings.settings.viewMode === 'public'
@@ -54,12 +55,15 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     data.value = { ...data.value, [key]: items } as WorkspaceData
     const repo = repository.value
     writes.schedule(key, () => {
+      pendingCount.value += 1
       void repo.save(key, items as unknown[]).then(
         () => {
           lastSyncError.value = ''
+          pendingCount.value = Math.max(0, pendingCount.value - 1)
         },
         (error: unknown) => {
           lastSyncError.value = error instanceof Error ? error.message : String(error)
+          pendingCount.value = Math.max(0, pendingCount.value - 1)
         },
       )
     })
@@ -239,6 +243,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     syncing,
     lastSyncError,
     search,
+    pendingCount,
     repository,
     hydrate,
     renameWorkspace,

@@ -9,6 +9,8 @@ export interface Toast {
   tone: ToastTone
 }
 
+const RAIL_KEY = 'docsly.sidebar.rail'
+
 const MAX_TOASTS = 4
 const TOAST_LIFETIME = 5000
 
@@ -16,6 +18,7 @@ export const useUiStore = defineStore('ui', () => {
   const commandOpen = ref(false)
   const paletteQuery = ref('')
   const sidebarOpen = ref(false)
+  const sidebarRail = ref(localStorage.getItem(RAIL_KEY) === '1')
   const toasts = ref<Toast[]>([])
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -37,6 +40,11 @@ export const useUiStore = defineStore('ui', () => {
     )
   }
 
+  const toggleSidebarRail = () => {
+    sidebarRail.value = !sidebarRail.value
+    localStorage.setItem(RAIL_KEY, sidebarRail.value ? '1' : '0')
+  }
+
   const openCommand = () => {
     commandOpen.value = true
   }
@@ -55,9 +63,11 @@ export const useUiStore = defineStore('ui', () => {
     commandOpen,
     paletteQuery,
     sidebarOpen,
+    sidebarRail,
     toasts,
     notify,
     dismiss,
+    toggleSidebarRail,
     openCommand,
     closeCommand,
     toggleCommand,
