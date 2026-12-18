@@ -65,8 +65,20 @@ macro_rules! alias {
 }
 
 alias!(notes, create_notes, patch_notes, delete_notes, "notes");
-alias!(documents, create_documents, patch_documents, delete_documents, "documents");
-alias!(contacts, create_contacts, patch_contacts, delete_contacts, "contacts");
+alias!(
+    documents,
+    create_documents,
+    patch_documents,
+    delete_documents,
+    "documents"
+);
+alias!(
+    contacts,
+    create_contacts,
+    patch_contacts,
+    delete_contacts,
+    "contacts"
+);
 alias!(
     organizations,
     create_organizations,
@@ -74,7 +86,13 @@ alias!(
     delete_organizations,
     "organizations"
 );
-alias!(pipeline, create_pipeline, patch_pipeline, delete_pipeline, "pipeline");
+alias!(
+    pipeline,
+    create_pipeline,
+    patch_pipeline,
+    delete_pipeline,
+    "pipeline"
+);
 alias!(tasks, create_tasks, patch_tasks, delete_tasks, "tasks");
 alias!(
     transactions,
@@ -85,6 +103,24 @@ alias!(
 );
 alias!(vault, create_vault, patch_vault, delete_vault, "vault");
 alias!(inbox, create_inbox, patch_inbox, delete_inbox, "inbox");
-alias!(activity, create_activity, patch_activity, delete_activity, "activity");
-alias!(threads, create_threads, patch_threads, delete_threads, "threads");
-alias!(messages, create_messages, patch_messages, delete_messages, "messages");
+alias!(
+    activity,
+    create_activity,
+    patch_activity,
+    delete_activity,
+    "activity"
+);
+alias!(
+    threads,
+    create_threads,
+    patch_threads,
+    delete_threads,
+    "threads"
+);
+alias!(
+    messages,
+    create_messages,
+    patch_messages,
+    delete_messages,
+    "messages"
+);

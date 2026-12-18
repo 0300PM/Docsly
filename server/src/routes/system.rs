@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use axum::extract::State;
 use axum::http::{header, StatusCode};
@@ -50,7 +50,7 @@ pub async fn route(State(state): State<AppState>, request: axum::extract::Reques
     }
 }
 
-fn resolve(directory: &PathBuf, path: &str) -> PathBuf {
+fn resolve(directory: &Path, path: &str) -> PathBuf {
     if path.is_empty() {
         return directory.join("index.html");
     }

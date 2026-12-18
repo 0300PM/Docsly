@@ -24,7 +24,11 @@ pub async fn stream(provider: &Provider, history: &[(String, String)]) -> Result
         request = request.bearer_auth(provider.api_key.as_str());
     }
 
-    tracing::info!("assistant request to {} ({})", provider.url(), provider.model());
+    tracing::info!(
+        "assistant request to {} ({})",
+        provider.url(),
+        provider.model()
+    );
     let response = request.send().await.map_err(|error| {
         tracing::warn!("assistant connection failed: {error}");
         error.to_string()

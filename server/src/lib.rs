@@ -91,17 +91,26 @@ pub fn app(state: AppState) -> Router {
             "/api/public/documents/{id}/",
             get(routes::workspace::public_document),
         )
-        .route("/api/notes/", get(routes::aliases::notes).post(routes::aliases::create_notes))
+        .route(
+            "/api/notes/",
+            get(routes::aliases::notes).post(routes::aliases::create_notes),
+        )
         .route(
             "/api/notes/{id}/",
             patch(routes::aliases::patch_notes).delete(routes::aliases::delete_notes),
         )
-        .route("/api/documents/", get(routes::aliases::documents).post(routes::aliases::create_documents))
+        .route(
+            "/api/documents/",
+            get(routes::aliases::documents).post(routes::aliases::create_documents),
+        )
         .route(
             "/api/documents/{id}/",
             patch(routes::aliases::patch_documents).delete(routes::aliases::delete_documents),
         )
-        .route("/api/crm/contacts/", get(routes::aliases::contacts).post(routes::aliases::create_contacts))
+        .route(
+            "/api/crm/contacts/",
+            get(routes::aliases::contacts).post(routes::aliases::create_contacts),
+        )
         .route(
             "/api/crm/contacts/{id}/",
             patch(routes::aliases::patch_contacts).delete(routes::aliases::delete_contacts),
@@ -112,14 +121,21 @@ pub fn app(state: AppState) -> Router {
         )
         .route(
             "/api/crm/organizations/{id}/",
-            patch(routes::aliases::patch_organizations).delete(routes::aliases::delete_organizations),
+            patch(routes::aliases::patch_organizations)
+                .delete(routes::aliases::delete_organizations),
         )
-        .route("/api/crm/pipeline/", get(routes::aliases::pipeline).post(routes::aliases::create_pipeline))
+        .route(
+            "/api/crm/pipeline/",
+            get(routes::aliases::pipeline).post(routes::aliases::create_pipeline),
+        )
         .route(
             "/api/crm/pipeline/{id}/",
             patch(routes::aliases::patch_pipeline).delete(routes::aliases::delete_pipeline),
         )
-        .route("/api/tasks/", get(routes::aliases::tasks).post(routes::aliases::create_tasks))
+        .route(
+            "/api/tasks/",
+            get(routes::aliases::tasks).post(routes::aliases::create_tasks),
+        )
         .route(
             "/api/tasks/{id}/",
             patch(routes::aliases::patch_tasks).delete(routes::aliases::delete_tasks),
@@ -132,17 +148,26 @@ pub fn app(state: AppState) -> Router {
             "/api/finance/transactions/{id}/",
             patch(routes::aliases::patch_transactions).delete(routes::aliases::delete_transactions),
         )
-        .route("/api/vault/", get(routes::aliases::vault).post(routes::aliases::create_vault))
+        .route(
+            "/api/vault/",
+            get(routes::aliases::vault).post(routes::aliases::create_vault),
+        )
         .route(
             "/api/vault/{id}/",
             patch(routes::aliases::patch_vault).delete(routes::aliases::delete_vault),
         )
-        .route("/api/inbox/", get(routes::aliases::inbox).post(routes::aliases::create_inbox))
+        .route(
+            "/api/inbox/",
+            get(routes::aliases::inbox).post(routes::aliases::create_inbox),
+        )
         .route(
             "/api/inbox/{id}/",
             patch(routes::aliases::patch_inbox).delete(routes::aliases::delete_inbox),
         )
-        .route("/api/activity/", get(routes::aliases::activity).post(routes::aliases::create_activity))
+        .route(
+            "/api/activity/",
+            get(routes::aliases::activity).post(routes::aliases::create_activity),
+        )
         .route(
             "/api/activity/{id}/",
             patch(routes::aliases::patch_activity).delete(routes::aliases::delete_activity),
