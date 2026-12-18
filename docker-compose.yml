@@ -21,11 +21,10 @@ services:
       - docsly-data:/data
     extra_hosts:
       - 'host.docker.internal:host-gateway'
-    depends_on:
-      - piston
 
   piston:
     image: ghcr.io/engineer-man/piston
+    profiles: ['sandbox']
     restart: unless-stopped
     privileged: true
     volumes:

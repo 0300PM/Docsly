@@ -4,7 +4,9 @@ services:
       context: .
       dockerfile: Dockerfile.desktop
     environment:
+      DOCSLY_PORT: 8000
       DOCSLY_DATABASE_PATH: /data/docsly.db
+      DOCSLY_STATIC_DIR: /app/dist
       DOCSLY_SECRET_KEY: ${DOCSLY_SECRET_KEY:-dev-insecure-key-change-me}
       DOCSLY_BOOTSTRAP_EMAIL: ${DOCSLY_BOOTSTRAP_EMAIL:-dev@docsly.local}
       DOCSLY_BOOTSTRAP_PASSWORD: ${DOCSLY_BOOTSTRAP_PASSWORD:-docsly-dev}
@@ -13,12 +15,17 @@ services:
       DOCSLY_ASSISTANT_MODEL: ${DOCSLY_ASSISTANT_MODEL:-google/gemma-4-12b-it}
       DOCSLY_ASSISTANT_API_KEY: ${DOCSLY_ASSISTANT_API_KEY:-}
     ports:
+      - '8000:8000'
       - '6080:6080'
     volumes:
       - docsly-desktop-data:/data
     extra_hosts:
       - 'host.docker.internal:host-gateway'
-    shm_size: '1gb'
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8000/api/health/']
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
 
 volumes:
   docsly-desktop-data:
