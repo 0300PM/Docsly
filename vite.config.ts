@@ -8,10 +8,10 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   clearScreen: false,
   server: {
-    port: 5173,
+    port: Number(process.env.DOCSLY_DEV_PORT ?? 5173),
     strictPort: true,
     host: '0.0.0.0',
-    watch: { ignored: ['**/src-tauri/**', '**/backend/**', '**/gateway/**'] },
+    watch: { ignored: ['**/src-tauri/**', '**/server/**', '**/backend/**'] },
   },
   build: {
     target: 'es2022',
