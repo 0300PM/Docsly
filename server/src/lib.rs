@@ -78,6 +78,7 @@ pub fn app(state: AppState) -> Router {
     };
 
     Router::new()
+        .route("/", get(routes::system::web))
         .route("/api/health/", get(routes::system::health))
         .route("/api/auth/token/", post(routes::auth::token))
         .route("/api/auth/me/", get(routes::auth::me))
@@ -89,6 +90,78 @@ pub fn app(state: AppState) -> Router {
         .route(
             "/api/public/documents/{id}/",
             get(routes::workspace::public_document),
+        )
+        .route("/api/notes/", get(routes::aliases::notes).post(routes::aliases::create_notes))
+        .route(
+            "/api/notes/{id}/",
+            patch(routes::aliases::patch_notes).delete(routes::aliases::delete_notes),
+        )
+        .route("/api/documents/", get(routes::aliases::documents).post(routes::aliases::create_documents))
+        .route(
+            "/api/documents/{id}/",
+            patch(routes::aliases::patch_documents).delete(routes::aliases::delete_documents),
+        )
+        .route("/api/crm/contacts/", get(routes::aliases::contacts).post(routes::aliases::create_contacts))
+        .route(
+            "/api/crm/contacts/{id}/",
+            patch(routes::aliases::patch_contacts).delete(routes::aliases::delete_contacts),
+        )
+        .route(
+            "/api/crm/organizations/",
+            get(routes::aliases::organizations).post(routes::aliases::create_organizations),
+        )
+        .route(
+            "/api/crm/organizations/{id}/",
+            patch(routes::aliases::patch_organizations).delete(routes::aliases::delete_organizations),
+        )
+        .route("/api/crm/pipeline/", get(routes::aliases::pipeline).post(routes::aliases::create_pipeline))
+        .route(
+            "/api/crm/pipeline/{id}/",
+            patch(routes::aliases::patch_pipeline).delete(routes::aliases::delete_pipeline),
+        )
+        .route("/api/tasks/", get(routes::aliases::tasks).post(routes::aliases::create_tasks))
+        .route(
+            "/api/tasks/{id}/",
+            patch(routes::aliases::patch_tasks).delete(routes::aliases::delete_tasks),
+        )
+        .route(
+            "/api/finance/transactions/",
+            get(routes::aliases::transactions).post(routes::aliases::create_transactions),
+        )
+        .route(
+            "/api/finance/transactions/{id}/",
+            patch(routes::aliases::patch_transactions).delete(routes::aliases::delete_transactions),
+        )
+        .route("/api/vault/", get(routes::aliases::vault).post(routes::aliases::create_vault))
+        .route(
+            "/api/vault/{id}/",
+            patch(routes::aliases::patch_vault).delete(routes::aliases::delete_vault),
+        )
+        .route("/api/inbox/", get(routes::aliases::inbox).post(routes::aliases::create_inbox))
+        .route(
+            "/api/inbox/{id}/",
+            patch(routes::aliases::patch_inbox).delete(routes::aliases::delete_inbox),
+        )
+        .route("/api/activity/", get(routes::aliases::activity).post(routes::aliases::create_activity))
+        .route(
+            "/api/activity/{id}/",
+            patch(routes::aliases::patch_activity).delete(routes::aliases::delete_activity),
+        )
+        .route(
+            "/api/chat/threads/",
+            get(routes::aliases::threads).post(routes::aliases::create_threads),
+        )
+        .route(
+            "/api/chat/threads/{id}/",
+            patch(routes::aliases::patch_threads).delete(routes::aliases::delete_threads),
+        )
+        .route(
+            "/api/chat/messages/",
+            get(routes::aliases::messages).post(routes::aliases::create_messages),
+        )
+        .route(
+            "/api/chat/messages/{id}/",
+            patch(routes::aliases::patch_messages).delete(routes::aliases::delete_messages),
         )
         .route("/api/chat/config/", get(routes::chat::config))
         .route("/api/chat/threads/{id}/stream/", post(routes::chat::stream))
@@ -122,7 +195,7 @@ pub fn app(state: AppState) -> Router {
         )
         .route("/ws/presence/", get(routes::sockets::presence))
         .route("/ws/threads/{id}/", get(routes::sockets::thread))
-        .fallback(routes::static_files::serve)
+        .fallback(routes::system::route)
         .layer(CompressionLayer::new())
         .layer(cors)
         .with_state(state)
