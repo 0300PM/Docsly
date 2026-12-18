@@ -169,11 +169,18 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       update('threads', threadId, { title: prompt.slice(0, 48) })
 
     let answer = ''
+    const finish = () => {
+      if (!answer) return
+      const message = data.value.messages.find((item) => item.id === assistantMessage.id)
+      if (message && message.content !== answer)
+        update('messages', assistantMessage.id, { content: answer })
+    }
     try {
       for await (const chunk of repository.value.streamChat(threadId, prompt, signal)) {
         answer += chunk
         update('messages', assistantMessage.id, { content: answer })
       }
+      finish()
     } catch (error) {
       if (signal.aborted) return answer
       answer = `Nie udało się pobrać odpowiedzi: ${error instanceof Error ? error.message : String(error)}`
