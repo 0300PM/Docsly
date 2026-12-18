@@ -40,7 +40,8 @@ demonstracyjnie, a sandbox nie uruchamia kodu poza przeglądarką.
 
 ```bash
 npm run api:build     # cargo build --release serwera
-npm run api           # http://127.0.0.1:8000
+npm run api           # http://127.0.0.1:8000 (samo API)
+npm run api:serve     # API + zbudowany frontend na http://127.0.0.1:8000
 ```
 
 Ręcznie, bez skryptów npm:
@@ -51,7 +52,7 @@ cargo run --release --manifest-path server/Cargo.toml
 
 Przy pierwszym starcie powstaje baza `var/docsly.db` i konto startowe
 `dev@docsly.local` / `docsly-dev`. Frontend loguje się nim automatycznie — w Ustawieniach wystarczy
-przełączyć **Źródło danych → FastAPI**.
+przełączyć **Źródło danych → API (Rust)**.
 
 - API: `http://127.0.0.1:8000/api/`
 - zdrowie: `GET /api/health/` → `{"status":"ok","database":"up","version":"3.0.0"}`
@@ -61,9 +62,9 @@ przełączyć **Źródło danych → FastAPI**.
 ### Docker (opcjonalnie)
 
 ```bash
-cp backend/.env.example backend/.env
-docker compose up --build
-docker compose --profile sandbox up --build   # dodatkowo Piston
+cp .env.example .env
+docker compose up --build                      # API + frontend: http://127.0.0.1:8000
+docker compose --profile sandbox up --build    # dodatkowo Piston (sandbox kodu)
 ```
 
 ### Asystent AI (Google Gemma 4 12B)
@@ -100,11 +101,12 @@ zapisują się w bazie.
 ### Desktop
 
 ```bash
-npm run desktop:dev
-npm run desktop:build
+npm run desktop:dev     # build frontendu i API, potem okno Tauri
+npm run desktop:build   # instalator
 ```
 
-Build desktop wymaga Rust (stable) oraz zależności systemowych Tauri
+Okno desktopowe ładuje interfejs z lokalnego serwera Rust (`http://127.0.0.1:8000`), więc
+wygląda dokładnie tak jak wersja web. Build wymaga Rust (stable) i zależności systemowych Tauri
 (https://v2.tauri.app/start/prerequisites/).
 
 ## Moduły
@@ -174,11 +176,23 @@ npm run build
 cargo test --manifest-path server/Cargo.toml   # 20 testów backendu
 ```
 
+### Aplikacja desktopowa (Tauri)
+
+Okno desktopowe pokazuje interfejs z serwera Rust, a serwer uruchamia się razem z aplikacją.
+
+```bash
+npm run desktop:dev     # build frontendu + API, potem okno Tauri
+npm run desktop:build   # instalator (Tauri buduje frontend i serwer Rust)
+```
+
+Przy pierwszym `desktop:dev` Rust kompiluje okno Tauri (kilka minut). Serwer API startuje
+osobno (`npm run api:serve`) i odpowiada pod `http://127.0.0.1:8000`; okno ładuje ten adres.
+
 Docker:
 
 ```bash
-docker compose up --build          # API + frontend + Piston na http://127.0.0.1:8000
-docker compose -f docker-compose.desktop.yml up --build   # aplikacja desktopowa w przeglądarce: http://127.0.0.1:6080
+docker compose up --build                                  # API + frontend + Piston: http://127.0.0.1:8000
+docker compose -f docker-compose.desktop.yml up --build    # interfejs + pulpit w przeglądarce (noVNC): http://127.0.0.1:6080
 ```
 
 ## Zmienne środowiskowe
