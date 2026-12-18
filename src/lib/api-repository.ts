@@ -34,6 +34,22 @@ interface SyncSnapshot {
   items: Map<string, string>
 }
 
+const eventText = (event: string): string => {
+  const data = event
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .join('')
+  if (!data || data === '[DONE]') return ''
+  try {
+    const payload = JSON.parse(data) as { type?: string; text?: string; detail?: string }
+    if (payload.type === 'error') return `\n${payload.detail ?? 'Błąd asystenta.'}`
+    return payload.text ?? ''
+  } catch {
+    return data
+  }
+}
+
 const unwrap = <T>(payload: T[] | Paginated<T>): T[] =>
   Array.isArray(payload) ? payload : (payload.results ?? [])
 
@@ -190,11 +206,20 @@ export const createApiRepository = (config: ApiConfig): Repository => {
       }
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
+      let buffer = ''
       while (true) {
         const { value, done } = await reader.read()
         if (done) break
-        yield decoder.decode(value, { stream: true })
+        buffer += decoder.decode(value, { stream: true })
+        const events = buffer.split('\n\n')
+        buffer = events.pop() ?? ''
+        for (const event of events) {
+          const text = eventText(event)
+          if (text) yield text
+        }
       }
+      const trailing = eventText(buffer)
+      if (trailing) yield trailing
     },
 
     async runCode(language: string, source: string) {
