@@ -80,3 +80,16 @@ export const Refresh = svg(['M20 12a8 8 0 1 1-2.3-5.6', 'M20 4v5h-5'])
 export const Command = svg([
   'M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z',
 ])
+export const Settings = svg([
+  'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  'M4 12h2',
+  'M18 12h2',
+  'M12 4v2',
+  'M12 18v2',
+  'M6.3 6.3l1.4 1.4',
+  'M16.3 16.3l1.4 1.4',
+  'M17.7 6.3l-1.4 1.4',
+  'M7.7 16.3l-1.4 1.4',
+])
+export const Layers = svg(['M12 3 3 8l9 5 9-5z', 'M3 13l9 5 9-5'])
+export const PanelLeft = svg(['M4 4h16v16H4z', 'M10 4v16'])

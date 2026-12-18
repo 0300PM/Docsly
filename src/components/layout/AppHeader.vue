@@ -4,11 +4,13 @@ import { useRoute } from 'vue-router'
 import { NAV_ITEMS } from '@/router/navigation'
 import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
+import { useWorkspaceStore } from '@/stores/workspace'
 import { Moon, Menu, Search, Sun } from '@/components/ui/icon-registry'
 
 const route = useRoute()
 const ui = useUiStore()
 const settings = useSettingsStore()
+const workspace = useWorkspaceStore()
 
 const current = computed(() => NAV_ITEMS.find((item) => item.name === route.name))
 const isMac = navigator.platform.toUpperCase().includes('MAC')
@@ -32,12 +34,37 @@ const themeLabel = computed(() =>
       <Menu :size="16" aria-hidden="true" />
     </button>
 
-    <div class="min-w-0 flex-1">
-      <h1 class="truncate text-[13px] font-medium">{{ current?.label ?? 'Docsly' }}</h1>
-      <p class="hidden truncate text-[11px] text-[var(--app-muted)] sm:block">
-        {{ current?.description }}
-      </p>
+    <div class="flex min-w-0 flex-1 items-center gap-2">
+      <span
+        class="hidden shrink-0 items-center gap-1.5 rounded-sm border border-[var(--app-line)] px-1.5 py-0.5 text-[11px] text-[var(--app-dim)] md:inline-flex"
+      >
+        <span
+          class="h-1.5 w-1.5 rounded-full"
+          :class="
+            workspace.repository.mode === 'api'
+              ? 'bg-[var(--color-accent)]'
+              : 'bg-[var(--app-muted)]'
+          "
+          aria-hidden="true"
+        />
+        {{ workspace.workspace.name }}
+      </span>
+      <span class="hidden text-[var(--app-muted)] md:inline" aria-hidden="true">/</span>
+      <div class="min-w-0">
+        <h1 class="truncate text-[13px] font-medium">{{ current?.label ?? 'Docsly' }}</h1>
+        <p class="hidden truncate text-[11px] text-[var(--app-muted)] sm:block">
+          {{ current?.description }}
+        </p>
+      </div>
     </div>
+
+    <span
+      v-if="workspace.pendingCount"
+      class="mono hidden shrink-0 rounded-sm border border-[var(--app-line-strong)] px-1.5 text-[10.5px] text-[var(--color-warn)] sm:inline"
+      :title="`${workspace.pendingCount} zmian w kolejce zapisu`"
+    >
+      zapis · {{ workspace.pendingCount }}
+    </span>
 
     <button
       type="button"
